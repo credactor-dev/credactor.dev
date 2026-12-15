@@ -438,6 +438,249 @@ def rewrite_doc_link(
     raise BuildError(f"Unmapped relative link {href!r} (resolved {normalized!r}) in {source_rel}")
 
 
+# Plain Markdown copies served next to the HTML pages, for AI tools and anyone
+# who wants the source text. Tool docs are served as written, with links made
+# absolute; the trust page is converted from its rendered HTML.
+MARKDOWN_COPIES: dict[str, str] = {
+    "docs/manual.md": "/docs/manual.md",
+    "docs/setup.md": "/docs/setup.md",
+    "docs/DISCLAIMER.md": "/docs/disclaimer.md",
+}
+TRUST_MARKDOWN_PATH = "/trust.md"
+MARKDOWN_ALTERNATES: dict[str, str] = {
+    **{DOC_PAGE_MAP[src]: md_path for src, md_path in MARKDOWN_COPIES.items()},
+    "/trust/": TRUST_MARKDOWN_PATH,
+}
+
+_MD_LINK_TARGET_RE = re.compile(r"\]\(([^)\s]+)((?:\s+\"[^\"]*\")?)\)")
+_MD_REF_DEF_RE = re.compile(r"^(\s{0,3}\[[^\]]+\]:\s*)(\S+)(.*)$")
+_MD_CODE_SPAN_RE = re.compile(r"(`+)[^`]*?\1")
+_MD_FENCE_RE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
+
+
+def _absolute_site_href(href: str, site_url: str) -> str:
+    return site_url.rstrip("/") + href if href.startswith("/") else href
+
+
+def markdown_copy_of_tool_doc(
+    text: str,
+    source_rel: str,
+    *,
+    repo_url: str,
+    tag: str,
+    site_url: str,
+    tool_dir: Path | None = None,
+) -> str:
+    """Return a tool doc's Markdown with every relative link made absolute."""
+    rewritten: set[str] = set()
+
+    def fix(href: str) -> str:
+        if href.startswith("#"):
+            return href
+        new_href, _internal = rewrite_doc_link(href, source_rel, repo_url, tag, tool_dir)
+        rewritten.add(href)
+        return _absolute_site_href(new_href, site_url)
+
+    out_lines: list[str] = []
+    fence: str | None = None
+    for line in text.splitlines(keepends=True):
+        fence_match = _MD_FENCE_RE.match(line)
+        if fence is not None:
+            if fence_match and fence_match.group(1)[0] == fence[0] and len(fence_match.group(1)) >= len(fence):
+                fence = None
+            out_lines.append(line)
+            continue
+        if fence_match:
+            fence = fence_match.group(1)
+            out_lines.append(line)
+            continue
+        ref = _MD_REF_DEF_RE.match(line.rstrip("\n"))
+        if ref:
+            out_lines.append(ref.group(1) + fix(ref.group(2)) + ref.group(3) + ("\n" if line.endswith("\n") else ""))
+            continue
+        code_spans = [m.span() for m in _MD_CODE_SPAN_RE.finditer(line)]
+
+        def replace(m: re.Match[str]) -> str:
+            if any(start <= m.start() < end for start, end in code_spans):
+                return m.group(0)
+            return "](" + fix(m.group(1)) + m.group(2) + ")"
+
+        out_lines.append(_MD_LINK_TARGET_RE.sub(replace, line))
+
+    # Every relative link markdown-it sees must have been rewritten above.
+    md = MarkdownIt("commonmark", {"html": False}).enable("table")
+    for token in md.parse(text):
+        for child in token.children or []:
+            if child.type != "link_open":
+                continue
+            href = str(child.attrs.get("href", ""))
+            if href and not href.startswith(("#", "http://", "https://", "mailto:")) and href not in rewritten:
+                raise BuildError(f"Link {href!r} in {source_rel} was not rewritten for the Markdown copy")
+
+    web_url = _absolute_site_href(DOC_PAGE_MAP[source_rel], site_url)
+    header = f"> Credactor {tag.lstrip('v')} documentation, from `{source_rel}` at {tag}. Web version: {web_url}\n\n"
+    return header + "".join(out_lines)
+
+
+class _MarkdownFromHTML(HTMLParser):
+    """Convert the trust page's <article> to Markdown. Handles only the
+    elements that page uses, and fails on anything it doesn't know."""
+
+    BLOCKS = {"h1": "# ", "h2": "## ", "h3": "### ", "p": "", "li": "- "}
+    SKIP = {"button", "svg", "aside"}
+    CONTAINERS = {"article", "div", "ul", "thead", "tbody", "span", "samp", "br"}
+
+    def __init__(self, site_url: str) -> None:
+        super().__init__(convert_charrefs=True)
+        self.site_url = site_url
+        self.blocks: list[str] = []
+        self.inline: list[str] | None = None
+        self.prefix = ""
+        self.in_article = False
+        self.skip: list[str] = []
+        self.links: list[str] = []
+        self.pre: list[str] | None = None
+        self.pre_is_command = False
+        self.table: list[list[str]] | None = None
+        self.cell: list[str] | None = None
+        self.label: list[str] | None = None
+
+    def _sink(self) -> list[str] | None:
+        if self.cell is not None:
+            return self.cell
+        if self.label is not None:
+            return self.label
+        return self.inline
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        a = dict(attrs)
+        if tag == "article":
+            self.in_article = True
+            return
+        if not self.in_article:
+            return
+        if self.skip or tag in self.SKIP or (tag == "a" and "heading-anchor" in (a.get("class") or "")):
+            self.skip.append(tag)
+            return
+        if self.pre is not None:
+            if "prompt-sigil" in (a.get("class") or ""):
+                self.pre_is_command = True
+            return
+        if tag in self.BLOCKS:
+            self.inline, self.prefix = [], self.BLOCKS[tag]
+        elif tag == "pre":
+            self.pre, self.pre_is_command = [], False
+        elif tag == "code":
+            sink = self._sink()
+            if sink is not None:
+                sink.append("`")
+        elif tag == "strong":
+            sink = self._sink()
+            if sink is not None:
+                sink.append("**")
+        elif tag == "a":
+            href = a.get("href") or ""
+            self.links.append(_absolute_site_href(href, self.site_url))
+            sink = self._sink()
+            if sink is not None:
+                sink.append("[")
+        elif tag == "table":
+            self.table = []
+        elif tag == "tr":
+            if self.table is not None:
+                self.table.append([])
+        elif tag in ("td", "th"):
+            self.cell = []
+        elif tag == "span" and "output-label" in (a.get("class") or ""):
+            self.label = []
+        elif tag not in self.CONTAINERS:
+            raise BuildError(f"Trust page Markdown: unhandled <{tag}>")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "article":
+            self.in_article = False
+            return
+        if not self.in_article:
+            return
+        if self.skip:
+            if tag == self.skip[-1]:
+                self.skip.pop()
+            return
+        if tag == "pre" and self.pre is not None:
+            lang = "console" if self.pre_is_command else "text"
+            self.blocks.append(f"```{lang}\n" + "".join(self.pre).strip("\n") + "\n```")
+            self.pre = None
+        elif self.pre is not None:
+            return
+        elif tag in self.BLOCKS and self.inline is not None:
+            text = " ".join("".join(self.inline).split())
+            if text:
+                self.blocks.append(self.prefix + text)
+            self.inline = None
+        elif tag in ("code", "strong"):
+            sink = self._sink()
+            if sink is not None:
+                sink.append("`" if tag == "code" else "**")
+        elif tag == "a" and self.links:
+            href = self.links.pop()
+            sink = self._sink()
+            if sink is not None:
+                sink.append(f"]({href})")
+        elif tag in ("td", "th") and self.cell is not None and self.table:
+            self.table[-1].append(" ".join("".join(self.cell).split()))
+            self.cell = None
+        elif tag == "table" and self.table:
+            header, *rows = self.table
+            lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
+            lines += ["| " + " | ".join(r) + " |" for r in rows]
+            self.blocks.append("\n".join(lines))
+            self.table = None
+        elif tag == "span" and self.label is not None:
+            text = " ".join("".join(self.label).split())
+            self.blocks.append(text[:1].upper() + text[1:] + ":")
+            self.label = None
+
+    def handle_data(self, data: str) -> None:
+        if not self.in_article or self.skip:
+            return
+        if self.pre is not None:
+            self.pre.append(data)
+            return
+        sink = self._sink()
+        if sink is not None:
+            sink.append(data)
+
+    def markdown(self) -> str:
+        out = ""
+        for i, block in enumerate(self.blocks):
+            if i:
+                same_list = block.startswith("- ") and self.blocks[i - 1].startswith("- ")
+                out += "\n" if same_list else "\n\n"
+            out += block
+        return out + "\n"
+
+
+def markdown_from_trust_html(body_html: str, *, site_url: str, version: str) -> str:
+    parser = _MarkdownFromHTML(site_url)
+    parser.feed(body_html)
+    parser.close()
+    web_url = _absolute_site_href("/trust/", site_url)
+    return f"> Credactor {version}. Web version: {web_url}\n\n" + parser.markdown()
+
+
+def check_plain_text_links(out_dir: Path, site_url: str, files: list[Path]) -> None:
+    """Fail if a link to the site in llms.txt or a Markdown copy has no file in dist/."""
+    link_re = re.compile(re.escape(site_url.rstrip("/")) + r"(/[^\s)>\]\"'`]*)?")
+    for path in files:
+        for match in link_re.finditer(path.read_text(encoding="utf-8")):
+            url_path = (match.group(1) or "/").split("#", 1)[0]
+            target = out_dir / url_path.lstrip("/")
+            if url_path.endswith("/"):
+                target = target / "index.html"
+            if not target.is_file():
+                raise BuildError(f"Broken link in {path.relative_to(out_dir)}: {match.group(0)}")
+
+
 def _retitle_filename_link(children: list, open_pos: int, site_href: str) -> None:
     """Show the page title instead of a bare Markdown filename as link text.
 
@@ -935,7 +1178,7 @@ MODULE_DESCRIPTIONS: dict[str, str] = {
     "config.py": ".credactor.toml discovery, parsing and validation",
     "gitignore.py": ".gitignore pattern loading and path matching",
     "ingest.py": "Gitleaks JSON, Betterleaks JSON and TruffleHog NDJSON report ingestion",
-    "patterns.py": "Provider regexes, credential variable patterns, and safe-value lists",
+    "patterns.py": "Provider regexes, credential variable patterns and safe-value lists",
     "redactor.py": "Atomic temp-file rewrites, mode 0600 backups and replacement formatting",
     "report.py": "Masked text, JSON and SARIF 2.1.0 report formatting",
     "scanner.py": "Line-level and multi-line PEM/PGP secret scanning",
@@ -1730,6 +1973,9 @@ def build_site(root: Path, out_dir: Path, *, font_cmap_reader=None) -> None:
         is_docs = route.startswith("/docs/")
         try_current = ' aria-current="page"' if route == "/try/" else ""
         try_nav = f'<a href="/try/"{try_current}>Try it</a>' if playground_enabled else ""
+        md_alternate = MARKDOWN_ALTERNATES.get(route)
+        if md_alternate:
+            extra_head += f'  <link rel="alternate" type="text/markdown" href="{md_alternate}">\n'
         full = base_tpl.substitute(
             **common_ctx,
             try_nav=try_nav,
@@ -1781,6 +2027,12 @@ def build_site(root: Path, out_dir: Path, *, font_cmap_reader=None) -> None:
         playground_trust_section=playground_trust_section,
     )
     emit("/trust/", f"Verify Credactor {info['version']}", "Check that the Credactor release on PyPI matches its tagged source.", trust_body)
+    plain_text_files: list[Path] = []
+    trust_md_path = out_dir / TRUST_MARKDOWN_PATH.lstrip("/")
+    trust_md_path.write_text(
+        markdown_from_trust_html(trust_body, site_url=site_url, version=info["version"]), encoding="utf-8"
+    )
+    plain_text_files.append(trust_md_path)
 
     docs_idx_body = _load_template(root, "docs_index.html").substitute(**common_ctx)
     emit("/docs/", f"Documentation - credactor {info['version']}", "Documentation index for Credactor.", docs_idx_body)
@@ -1835,6 +2087,29 @@ def build_site(root: Path, out_dir: Path, *, font_cmap_reader=None) -> None:
                 pager_html=_render_pager(site_path),
             )
             emit(site_path, f"{rdoc.title} - credactor {info['version']}", f"{rdoc.title} for Credactor.", body)
+
+    for source_rel, md_route in MARKDOWN_COPIES.items():
+        md_out = out_dir / md_route.lstrip("/")
+        md_out.parent.mkdir(parents=True, exist_ok=True)
+        md_out.write_text(
+            markdown_copy_of_tool_doc(
+                (root / "tool" / source_rel).read_text(encoding="utf-8"),
+                source_rel,
+                repo_url=repo_url,
+                tag=info["tag"],
+                site_url=site_url,
+                tool_dir=root / "tool",
+            ),
+            encoding="utf-8",
+        )
+        plain_text_files.append(md_out)
+
+    llms_path = out_dir / "llms.txt"
+    llms_path.write_text(
+        _load_template(root, "llms.txt").substitute(**common_ctx, site_url=site_url), encoding="utf-8"
+    )
+    plain_text_files.append(llms_path)
+    check_plain_text_links(out_dir, site_url, plain_text_files)
 
     well_known = out_dir / ".well-known"
     well_known.mkdir(parents=True, exist_ok=True)

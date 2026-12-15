@@ -1,0 +1,22 @@
+# Credactor
+
+> Credactor is a command-line tool that rewrites hardcoded secrets in source files in place, from its own scan or from a Gitleaks, TruffleHog or Betterleaks report, and keeps a backup of each file it changes. These docs cover release $version.
+
+Install with `pip install credactor`. It needs Python 3.11 or newer and has no runtime dependencies. Licence: $license. Start with `credactor --dry-run .`, which reports findings and changes nothing.
+
+## Docs
+
+- [Manual]($site_url/docs/manual.md): detection rules, scan modes, replacement strategies, backups, scanner ingestion and exit codes
+- [Setup]($site_url/docs/setup.md): install with pip, uv or Homebrew, write .credactor.toml and .credactorignore
+- [Verify a release]($site_url/trust.md): what the package touches, how to check a release against its git tag and PyPI and the official places
+- [Disclaimer]($site_url/docs/disclaimer.md): scope, backup retention warnings and responsibility notes
+
+## Optional
+
+- [Flag index]($site_url/docs/flags/): every option from the CLI parser, its choices and defaults
+- [CI integration]($site_url/docs/ci/): pre-commit hooks, GitHub Actions workflows, SARIF output and pipeline gates
+- [Examples]($site_url/docs/examples/): dry-run reports, interactive fixes, suppression files and external scanner runs
+- [Security model]($site_url/docs/security-model/): threat boundaries, atomic writes, backup permissions and release provenance
+- [Security policy]($site_url/security/): how to report a vulnerability
+- [Changelog]($site_url/changelog/): release history
+- [Source code]($repo_url): the tool, its GitHub Action and pre-commit hook
