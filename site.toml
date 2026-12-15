@@ -23,3 +23,9 @@ precommit_repo = "https://github.com/rxb06/credactor"
 [playground]
 enabled = true
 pyodide_version = "314.0.8"
+# Wire size measured on Cloudflare Pages with Accept-Encoding: br, gzip
+# (pyodide.asm.wasm 3,490,035 B br, python_stdlib.zip 2,545,550 B uncompressed,
+# pyodide.asm.mjs 266,608 B br, pyodide-lock.json 24,818 B br, pyodide.js
+# 7,575 B br, wheel 113,412 B uncompressed = 6,447,998 B total), rounded to
+# whole megabytes and checked live by scripts/check_live.py.
+download_mb = 6
