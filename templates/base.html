@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+$extra_head  <title>$title</title>
+  <meta name="description" content="$description">
+  <link rel="canonical" href="$canonical_url">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="$title">
+  <meta property="og:description" content="$description">
+  <meta property="og:url" content="$canonical_url">
+  <meta property="og:image" content="$og_image_url">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="$title">
+  <meta name="twitter:description" content="$description">
+  <meta name="twitter:image" content="$og_image_url">
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
+  <link rel="preload" href="/static/fonts/SourceSerif4-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/CommitMono-400-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="$css_href" integrity="$css_sri">
+  <script src="$theme_js_href" integrity="$theme_js_sri"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <header class="site-header">
+    <div class="page-shell header-inner">
+      <a class="wordmark" href="/">credactor</a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="/docs/"$docs_aria_current>Docs</a>
+        $try_nav
+        <a href="/trust/"$trust_aria_current>Trust</a>
+        <a href="$repo_url">GitHub</a>
+      </nav>
+      <div class="theme-control">
+        <input type="checkbox" id="theme-toggle" class="theme-toggle-input" aria-label="Switch colour theme">
+        <label for="theme-toggle" class="theme-toggle">
+          <svg class="icon-theme" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+            <circle cx="8" cy="8" r="5.5"></circle>
+            <path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor" stroke="none"></path>
+          </svg>
+          <span class="theme-label-dark">Dark</span>
+          <span class="theme-label-light">Light</span>
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="page-shell">
+$body
+  </main>
+
+  <footer class="site-footer">
+    <div class="page-shell">
+      <p class="footer-links">Maintained by $maintainer · $license · <a href="$site_repo_url">Source for this site</a> · <a href="/security/">Report a vulnerability</a> · <a href="/licenses/">Third-party notices</a></p>
+      <p class="footer-note">This site sets no cookies, runs no analytics and makes no requests to anyone but credactor.dev.</p>
+    </div>
+  </footer>
+
+  <script defer src="$site_js_href" integrity="$site_js_sri"></script>
+$extra_scripts
+</body>
+</html>

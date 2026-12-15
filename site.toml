@@ -1,0 +1,25 @@
+[site]
+name = "credactor"
+url = "https://credactor.dev"
+repo_url = "https://github.com/credactor-dev/credactor.dev"
+maintainer = "RB"
+license = "Apache-2.0"
+
+[tool]
+version = "2.7.5"
+tag = "v2.7.5"
+sha = "96ff2f8a604dd2c901e6f3c78a8a2d54f42d4e31"
+release_date = "2026-10-22"
+repo_url = "https://github.com/rxb06/credactor"
+pypi_url = "https://pypi.org/project/credactor/"
+pypi_json_url = "https://pypi.org/pypi/credactor/2.7.5/json"
+homebrew_tap = "rxb06/tap"
+homebrew_formula_url = "https://github.com/rxb06/homebrew-tap"
+advisories_url = "https://github.com/rxb06/credactor/security/advisories/new"
+security_email = "security@credactor.dev"
+action_uses = "rxb06/credactor"
+precommit_repo = "https://github.com/rxb06/credactor"
+
+[playground]
+enabled = true
+pyodide_version = "314.0.8"

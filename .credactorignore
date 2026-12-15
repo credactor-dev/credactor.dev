@@ -1,0 +1,8 @@
+# tool/* is the read-only credactor submodule, which has its own .credactorignore and self-scan rules
+tool/*
+# vendor/* holds hash-verified third-party release artifacts (including minified Pyodide JS)
+vendor/*
+# Documented example secret from the Credactor README, shown in the home page diff (not a live credential)
+value:h8Tq2vKp9mRz4Wd
+# AWS documented placeholder access key ID, shown in the home page diff (not a live credential)
+value:AKIAIOSFODNN7EXAMPLE

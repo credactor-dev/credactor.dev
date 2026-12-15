@@ -1,0 +1,428 @@
+<section class="masthead" aria-labelledby="masthead-title">
+  <h1 id="masthead-title"><span class="h1-setup">Your scanner found the secrets.</span> <span class="h1-payoff">Credactor takes them out.</span></h1>
+
+  <div class="annotated install-block">
+    <div class="note-target">
+      <p class="lead">It rewrites each one in place, from its own scan or from a Gitleaks, TruffleHog or Betterleaks report, and keeps a backup so you can undo.</p>
+      <div class="command-block">
+        <pre class="command-scroll" tabindex="0"><code><span class="prompt-sigil" aria-hidden="true">$$ </span>pip install credactor</code></pre>
+        <button type="button" class="copy-btn" aria-label="Copy install command" title="Copy command">
+          <svg class="copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
+            <rect x="5.5" y="5.5" width="8" height="8" rx="1"></rect>
+            <path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"></path>
+          </svg>
+          <span class="sr-only">Copy command</span>
+        </button>
+      </div>
+      <p class="install-links">
+        or <a href="/docs/setup/">install with uv or Homebrew</a>
+        <span class="meta-sep" aria-hidden="true">·</span>
+        <a href="/try/">Try it in the browser first</a>
+      </p>
+      <p class="meta-line"><span class="meta-item">$version</span> · <span class="meta-item">$release_date_human</span> · <span class="meta-item">$license</span> · <span class="meta-item">Python 3.11+</span> · <span class="meta-item">no runtime dependencies</span></p>
+      <div class="hero-target">
+        <figure class="hero-listing" aria-labelledby="hero-title">
+          <figcaption id="hero-title" class="hero-file">config.py, before and after</figcaption>
+
+          <fieldset class="mode-switch">
+            <legend class="mode-legend">--replace-with</legend>
+            <label class="mode-option">
+              <input type="radio" name="hero-mode" id="hero-sentinel" value="sentinel" checked>
+              <span>sentinel</span>
+            </label>
+            <label class="mode-option">
+              <input type="radio" name="hero-mode" id="hero-env" value="env">
+              <span>env</span>
+            </label>
+            <label class="mode-option">
+              <input type="radio" name="hero-mode" id="hero-custom" value="custom">
+              <span>custom</span>
+            </label>
+          </fieldset>
+
+          <div class="listing-scroll" tabindex="0" role="region" aria-label="config.py before and after redaction">
+            <pre class="diff"><code><span class="diff-line diff-del"><span class="diff-sign" aria-hidden="true">-</span><span class="sr-only">Before: </span>db_password = <del class="redacted-strike">"h8Tq2vKp9mRz4Wd"</del></span>
+<span class="diff-line diff-add"><span class="diff-sign" aria-hidden="true">+</span><span class="sr-only">After: </span>db_password = <ins class="redacted-after after-sentinel"><span class="sr-only">(sentinel) </span>"REDACTED_BY_CREDACTOR"</ins><ins class="redacted-after after-env"><span class="sr-only">(env) </span>os.environ["DB_PASSWORD"]</ins><ins class="redacted-after after-custom"><span class="sr-only">(custom) </span>"REDACTED_DEV"</ins></span>
+<span class="diff-line diff-del"><span class="diff-sign" aria-hidden="true">-</span><span class="sr-only">Before: </span>aws_key = <del class="redacted-strike">"AKIAIOSFODNN7EXAMPLE"</del></span>
+<span class="diff-line diff-add"><span class="diff-sign" aria-hidden="true">+</span><span class="sr-only">After: </span>aws_key = <ins class="redacted-after after-sentinel"><span class="sr-only">(sentinel) </span>"REDACTED_BY_CREDACTOR"</ins><ins class="redacted-after after-env"><span class="sr-only">(env) </span>os.environ["AWS_ACCESS_KEY"]</ins><ins class="redacted-after after-custom"><span class="sr-only">(custom) </span>"REDACTED_DEV"</ins></span></code></pre>
+          </div>
+        </figure>
+      </div>
+      <p class="lead hero-try"><strong>Try it yourself</strong> <a href="/try/">in the browser</a>, or <a href="/docs/setup/">install&nbsp;it</a> and start with the dry&nbsp;run&nbsp;below.</p>
+    </div>
+
+    <nav class="page-contents" aria-label="On this page">
+      <span class="note-label">on this page</span>
+      <ol>
+        <li><a href="#fix-it">Fix it</a></li>
+        <li><a href="#from-reports">Fix a Gitleaks, TruffleHog or Betterleaks report</a></li>
+        <li><a href="#languages">Rewrites in your file's language</a></li>
+        <li><a href="#careful">Careful with your files</a></li>
+        <li><a href="#detection">What it finds on its own</a></li>
+        <li><a href="#ci">Keep secrets out of commits and CI</a></li>
+        <li><a href="#limits">What it doesn't do</a></li>
+        <li><a href="#trust-install">Why you can trust the install</a></li>
+      </ol>
+    </nav>
+  </div>
+</section>
+
+<section class="doc-section" id="fix-it" aria-labelledby="section-01-title">
+  <div class="reading-col">
+    <h2 class="section-heading" id="section-01-title">
+      <a class="heading-anchor" href="#fix-it" aria-label="Link to section Fix it">#</a>
+      <span class="section-num">01</span>Fix it
+    </h2>
+    <p>Start with a dry run. It lists what it found and changes nothing.</p>
+    <div class="command-block">
+      <pre class="command-scroll" tabindex="0"><code><span class="prompt-sigil" aria-hidden="true">$$ </span>credactor --dry-run .</code></pre>
+      <button type="button" class="copy-btn" aria-label="Copy dry-run command" title="Copy command">
+        <svg class="copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
+          <rect x="5.5" y="5.5" width="8" height="8" rx="1"></rect>
+          <path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"></path>
+        </svg>
+        <span class="sr-only">Copy command</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="annotated">
+    <div class="output-wrap note-target">
+      <span class="output-label">output</span>
+      <div class="output-block" tabindex="0" role="region" aria-label="Dry-run report">
+        <pre><samp>======================================================================
+  CREDENTIAL SCAN REPORT  --  2 finding(s) in 1 file(s)
+======================================================================
+
+  FILE: config.py
+  ────────────────────────────────────────────────────────────
+  Line    1  <span class="sev-high">[HIGH]</span>  [variable:db_password]
+           db_password = "h8Tq<span class="redacted-mark">[REDACTED]</span>"
+  Line    2  <span class="sev-critical">[CRITICAL]</span>  [pattern:AWS access key]
+           aws_key = "AKIA<span class="redacted-mark">[REDACTED]</span>"
+
+======================================================================
+  ACTION REQUIRED: Rotate/revoke any real credentials above.
+  Use environment variables or a secrets manager instead.
+======================================================================</samp></pre>
+      </div>
+    </div>
+
+    <aside class="margin-note" aria-label="Note on secret masking">
+      <span class="note-label">note</span>
+      <p>Reports show the first four characters of a secret and mask the rest, in every output format.</p>
+    </aside>
+  </div>
+
+  <div class="annotated">
+    <div class="note-target">
+      <p>Then fix every finding in one pass. It asks once before writing, and uses the replacement you pick with <code>--replace-with</code>.</p>
+      <div class="command-block">
+        <pre class="command-scroll" tabindex="0"><code><span class="prompt-sigil" aria-hidden="true">$$ </span>credactor --fix-all .</code></pre>
+        <button type="button" class="copy-btn" aria-label="Copy fix command" title="Copy command">
+          <svg class="copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
+            <rect x="5.5" y="5.5" width="8" height="8" rx="1"></rect>
+            <path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"></path>
+          </svg>
+          <span class="sr-only">Copy command</span>
+        </button>
+      </div>
+      <p>Or go through them one by one: <code>credactor .</code> asks <code>y</code> or <code>n</code> for each.</p>
+    </div>
+
+    <aside class="margin-note" aria-label="Limits of fix-all">
+      <span class="note-label">limit</span>
+      <p><code>--fix-all</code> rewrites every finding, false positives included. It does not revoke the key or touch git history: rotate it.</p>
+    </aside>
+  </div>
+</section>
+
+<section class="doc-section" id="from-reports" aria-labelledby="section-02-title">
+  <div class="reading-col">
+    <h2 class="section-heading" id="section-02-title">
+      <a class="heading-anchor" href="#from-reports" aria-label="Link to section Fix a Gitleaks, TruffleHog or Betterleaks report">#</a>
+      <span class="section-num">02</span>Fix a Gitleaks, TruffleHog or Betterleaks report
+    </h2>
+    <p>Keep the scanner you use. Hand Credactor its report, and its findings are fixed together with Credactor's own, in one deduplicated pass.</p>
+  </div>
+
+  <div class="annotated">
+    <div class="note-target">
+      <div class="command-block">
+        <pre class="command-scroll" tabindex="0"><code><span class="prompt-sigil" aria-hidden="true">$$ </span>gitleaks dir . -f json -r gl.json
+<span class="prompt-sigil" aria-hidden="true">$$ </span>credactor --from-gitleaks gl.json --fix-all .</code></pre>
+        <button type="button" class="copy-btn" aria-label="Copy Gitleaks ingestion commands" title="Copy command">
+          <svg class="copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
+            <rect x="5.5" y="5.5" width="8" height="8" rx="1"></rect>
+            <path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"></path>
+          </svg>
+          <span class="sr-only">Copy command</span>
+        </button>
+      </div>
+    </div>
+
+    <aside class="margin-note" aria-label="Note on duplicate severity">
+      <span class="note-label">note</span>
+      <p>On a duplicate, the higher severity wins. A verified TruffleHog finding is critical.</p>
+    </aside>
+  </div>
+
+  <div class="annotated">
+    <div class="note-target">
+      <p>All three reports can go in one run.</p>
+      <p class="section-footnote">Gitleaks, TruffleHog and Betterleaks are separate projects, not affiliated with Credactor.</p>
+    </div>
+
+    <aside class="margin-note" aria-label="Limit on plaintext report files">
+      <span class="note-label">limit</span>
+      <p>The report holds every secret in plain text. Write it outside the repository.</p>
+    </aside>
+  </div>
+</section>
+
+<section class="doc-section" id="languages" aria-labelledby="section-03-title">
+  <div class="reading-col">
+    <h2 class="section-heading" id="section-03-title">
+      <a class="heading-anchor" href="#languages" aria-label="Link to section Rewrites in your file's language">#</a>
+      <span class="section-num">03</span>Rewrites in your file's language
+    </h2>
+  </div>
+
+  <div class="annotated">
+    <div class="note-target">
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Environment lookups written by file type">
+        <table class="lang-table">
+          <thead>
+            <tr>
+              <th scope="col">File type</th>
+              <th scope="col">Env mode writes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Python (<code>.py</code>)</td>
+              <td><code>os.environ["DB_PASSWORD"]</code></td>
+            </tr>
+            <tr>
+              <td>JavaScript, TypeScript (<code>.js</code>, <code>.ts</code>, <code>.jsx</code>, <code>.tsx</code>)</td>
+              <td><code>process.env["DB_PASSWORD"]</code></td>
+            </tr>
+            <tr>
+              <td>Go (<code>.go</code>)</td>
+              <td><code>os.Getenv("DB_PASSWORD")</code></td>
+            </tr>
+            <tr>
+              <td>Ruby (<code>.rb</code>)</td>
+              <td><code>ENV['DB_PASSWORD']</code></td>
+            </tr>
+            <tr>
+              <td>Java, Kotlin (<code>.java</code>, <code>.kt</code>)</td>
+              <td><code>System.getenv("DB_PASSWORD")</code></td>
+            </tr>
+            <tr>
+              <td>PHP (<code>.php</code>)</td>
+              <td><code>getenv('DB_PASSWORD')</code></td>
+            </tr>
+            <tr>
+              <td>Everything else (<code>.env</code>, <code>.yaml</code>, <code>.sh</code>, …)</td>
+              <td><code>$${DB_PASSWORD}</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <aside class="margin-note" aria-label="Limit for C# and Terraform">
+      <span class="note-label">limit</span>
+      <p>In C# and Terraform, use the sentinel: <code>$${VAR}</code> isn't a real lookup there.</p>
+    </aside>
+  </div>
+
+  <div class="annotated">
+    <div class="note-target">
+      <p>The name comes from the finding: an AWS key becomes <code>AWS_ACCESS_KEY</code> whatever the variable was called. Where a lookup would break the code, inside a larger string for example, it writes the sentinel instead.</p>
+    </div>
+
+    <aside class="margin-note" aria-label="Note on missing imports in env mode">
+      <span class="note-label">note</span>
+      <p>Env mode writes the lookup, not the import. Add <code>import os</code> if the file lacks it.</p>
+    </aside>
+  </div>
+</section>
+
+<section class="doc-section" id="careful" aria-labelledby="section-04-title">
+  <div class="reading-col">
+    <h2 class="section-heading" id="section-04-title">
+      <a class="heading-anchor" href="#careful" aria-label="Link to section Careful with your files">#</a>
+      <span class="section-num">04</span>Careful with your files
+    </h2>
+    <ul class="plain-list">
+      <li>Each file is backed up before it changes, readable only by you (mode <code>0600</code>).</li>
+      <li>The new version is written to a temp file, then renamed into place.</li>
+      <li>A file edited during the run is left alone.</li>
+      <li>Nothing outside the scan root is written.</li>
+      <li>Private key blocks are reported, never half rewritten.</li>
+    </ul>
+  </div>
+
+  <div class="annotated">
+    <div class="note-target">
+      <p>To undo, compare with the backup and copy it back:</p>
+      <div class="command-block">
+        <pre class="command-scroll" tabindex="0"><code><span class="prompt-sigil" aria-hidden="true">$$ </span>diff config.py.bak config.py
+<span class="prompt-sigil" aria-hidden="true">$$ </span>cp config.py.bak config.py</code></pre>
+        <button type="button" class="copy-btn" aria-label="Copy backup restore commands" title="Copy command">
+          <svg class="copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
+            <rect x="5.5" y="5.5" width="8" height="8" rx="1"></rect>
+            <path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"></path>
+          </svg>
+          <span class="sr-only">Copy command</span>
+        </button>
+      </div>
+    </div>
+
+    <aside class="margin-note" aria-label="Limit on plaintext backup files">
+      <span class="note-label">limit</span>
+      <p>Backups hold the original secret. Add <code>*.bak</code> to <code>.gitignore</code>, or use <code>--secure-backup-dir</code>.</p>
+    </aside>
+  </div>
+</section>
+
+<section class="doc-section" id="detection" aria-labelledby="section-05-title">
+  <div class="reading-col">
+    <h2 class="section-heading" id="section-05-title">
+      <a class="heading-anchor" href="#detection" aria-label="Link to section What it finds on its own">#</a>
+      <span class="section-num">05</span>What it finds on its own
+    </h2>
+  </div>
+
+  <div class="annotated">
+    <div class="note-target">
+      <p>Credactor matches provider keys for AWS, GCP, Stripe, Slack, GitHub, GitLab, npm and PyPI by format. It also finds PEM and PGP private keys, JWTs, connection strings with credentials, credential variables, XML attributes in either order, and quoted high-entropy strings.</p>
+    </div>
+
+    <aside class="margin-note" aria-label="Note on provider keys in comments">
+      <span class="note-label">note</span>
+      <p>Provider keys are matched by format, so they are found even in comments.</p>
+    </aside>
+  </div>
+
+  <div class="reading-col">
+    <p>It leaves alone git SHAs, checksums, integrity hashes, revision pins, placeholders such as <code>changeme</code> and environment lookups. <a href="/docs/manual/#what-is-not-flagged">Read the full rules in the manual</a>.</p>
+  </div>
+</section>
+
+<section class="doc-section" id="ci" aria-labelledby="section-06-title">
+  <div class="reading-col">
+    <h2 class="section-heading" id="section-06-title">
+      <a class="heading-anchor" href="#ci" aria-label="Link to section Keep secrets out of commits and CI">#</a>
+      <span class="section-num">06</span>Keep secrets out of commits and CI
+    </h2>
+  </div>
+
+  <div class="reading-col">
+    <p>The pre-commit hook blocks a commit that holds a secret. The GitHub Action fails the check on a pull request that adds one.</p>
+  </div>
+
+  <div class="annotated">
+    <div class="note-target">
+      <span class="output-label">.pre-commit-config.yaml</span>
+      <div class="command-block">
+        <pre class="command-scroll" tabindex="0"><code>repos:
+  - repo: $precommit_repo
+    rev: $tag
+    hooks:
+      - id: credactor</code></pre>
+        <button type="button" class="copy-btn" aria-label="Copy pre-commit configuration" title="Copy command">
+          <svg class="copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
+            <rect x="5.5" y="5.5" width="8" height="8" rx="1"></rect>
+            <path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"></path>
+          </svg>
+          <span class="sr-only">Copy command</span>
+        </button>
+      </div>
+      <span class="output-label">.github/workflows/secrets.yml (steps)</span>
+      <div class="command-block">
+        <pre class="command-scroll" tabindex="0"><code>steps:
+  - uses: actions/checkout@v7
+  <span class="code-comment"># $tag, pinned to its commit</span>
+  - uses: $action_uses@$sha</code></pre>
+        <button type="button" class="copy-btn" aria-label="Copy GitHub Action steps" title="Copy command">
+          <svg class="copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
+            <rect x="5.5" y="5.5" width="8" height="8" rx="1"></rect>
+            <path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"></path>
+          </svg>
+          <span class="sr-only">Copy command</span>
+        </button>
+      </div>
+    </div>
+
+    <aside class="margin-note" aria-label="Note on read-only hook and Action">
+      <span class="note-label">note</span>
+      <p>The hook and the Action are read-only. They never rewrite files. The Action is pinned to a commit, which can't be moved; <code>@$tag</code> works too.</p>
+    </aside>
+  </div>
+
+  <div class="annotated">
+    <div class="note-target">
+      <p>Run <code>credactor --ci -f sarif . &gt; results.sarif</code> for GitHub Code Scanning with line and column numbers. Exit codes are 0 when clean, 1 on unresolved findings and 2 on error.</p>
+    </div>
+
+    <aside class="margin-note" aria-label="Note on sanitized log output">
+      <span class="note-label">note</span>
+      <p>Output is cleaned, so a scanned file can't inject escape sequences or CI workflow commands into your log.</p>
+    </aside>
+  </div>
+</section>
+
+<section class="doc-section" id="limits" aria-labelledby="section-07-title">
+  <div class="reading-col">
+    <h2 class="section-heading" id="section-07-title">
+      <a class="heading-anchor" href="#limits" aria-label="Link to section What it doesn't do">#</a>
+      <span class="section-num">07</span>What it doesn't do
+    </h2>
+    <ul class="plain-list">
+      <li>Its own rules cover the formats that leak most often, not hundreds of providers (it misses SendGrid, Twilio and Slack webhooks), so pair it with a dedicated scanner as in section 02.</li>
+      <li>No live-key verification.</li>
+      <li>History scan with <code>--scan-history</code> is capped at 100 commits.</li>
+      <li>Walks a fixed set of 29 file extensions plus <code>.env.*</code> and SSH key files (<code>.json</code> needs <code>--scan-json</code>).</li>
+      <li>Secrets assembled at runtime and values under 8 characters are not caught.</li>
+      <li>Files your <code>.gitignore</code> covers, often a local <code>.env</code>, are skipped in a directory scan. Name one directly to scan it.</li>
+    </ul>
+    <p>A clean run means nothing matched its rules, not that the code holds no secrets.</p>
+  </div>
+</section>
+
+<section class="doc-section" id="trust-install" aria-labelledby="section-08-title">
+  <div class="reading-col">
+    <h2 class="section-heading" id="section-08-title">
+      <a class="heading-anchor" href="#trust-install" aria-label="Link to section Why you can trust the install">#</a>
+      <span class="section-num">08</span>Why you can trust the install
+    </h2>
+    <ul class="plain-list">
+      <li>No runtime dependencies: <code>pip install credactor</code> installs Credactor and nothing else.</li>
+      <li>Every file in each release wheel and sdist is compared byte for byte with the tagged source.</li>
+      <li>Release builds install their build tools with <code>--require-hashes</code>.</li>
+      <li>Releases go to PyPI through OIDC trusted publishing with Sigstore attestations and no PyPI token in the pipeline.</li>
+      <li>Credactor itself opens no network connections.</li>
+    </ul>
+    <p><a href="/trust/">Check a release yourself</a>.</p>
+  </div>
+</section>
+
+<section class="closing-release" aria-labelledby="closing-title">
+  <div class="reading-col">
+    <p class="release-heading" id="closing-title">Latest release: <span class="tabular">$version, $release_date_human</span></p>
+    <p class="release-summary">A hardening release for the GitHub Action, report output, the CI gate, ingested reports, the write path and the release build. <a href="/changelog/#$tag">Read the $version release notes</a>.</p>
+    <div class="command-block">
+      <pre class="command-scroll" tabindex="0"><code><span class="prompt-sigil" aria-hidden="true">$$ </span>pip install credactor</code></pre>
+      <button type="button" class="copy-btn" aria-label="Copy install command" title="Copy command">
+        <svg class="copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
+          <rect x="5.5" y="5.5" width="8" height="8" rx="1"></rect>
+          <path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"></path>
+        </svg>
+        <span class="sr-only">Copy command</span>
+      </button>
+    </div>
+  </div>
+</section>

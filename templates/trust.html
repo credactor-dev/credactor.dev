@@ -1,0 +1,96 @@
+<div class="annotated">
+  <article class="doc-body note-target">
+    <h1>Verify release $version yourself</h1>
+    <p class="lead">Do not take this page's word for it. Every check below was run against Credactor <code>$tag</code> (commit <code>$sha</code>) and the published PyPI package.</p>
+
+    <h2 id="what-it-touches">What it touches <a class="heading-anchor" href="#what-it-touches" aria-label="Link to section">#</a></h2>
+    <p>Credactor reads files inside the scan target, writes only in fix modes (never outside the scan root) and invokes local <code>git</code> only for <code>--staged</code> and <code>--scan-history</code>. Credactor itself opens no network connections.</p>
+    <p>Grepping the <code>credactor/</code> package at <code>$tag</code> for standard-library network and process modules confirms that only <code>walker.py</code> runs <code>subprocess</code> (local <code>git</code> commands), and the single <code>socket</code> match is a prose comment in <code>scanner.py</code>:</p>
+    <div class="command-block">
+      <pre class="command-scroll" tabindex="0"><code><span class="prompt-sigil" aria-hidden="true">$$ </span>grep -rnE 'socket|urllib\.request|http\.client|\bssl\b|ftplib|smtplib|xmlrpc|webbrowser|subprocess' credactor/</code></pre>
+      <button type="button" class="copy-btn" aria-label="Copy grep command" title="Copy command">
+        <svg class="copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
+          <rect x="5.5" y="5.5" width="8" height="8" rx="1"></rect>
+          <path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"></path>
+        </svg>
+        <span class="sr-only">Copy command</span>
+      </button>
+    </div>
+    <div class="output-wrap">
+      <span class="output-label">output ($tag)</span>
+      <div class="output-block" tabindex="0" role="region" aria-label="Grep output">
+        <pre><samp>credactor/walker.py:10:import subprocess
+credactor/walker.py:209:        probe = subprocess.run(
+...
+credactor/scanner.py:555:    # error (unlike a socket, which raises) — a leftover mkfifo in a build</samp></pre>
+      </div>
+    </div>
+    <p>One edge case belongs to <code>git</code> rather than Credactor: inside a partial (blobless) clone, running <code>--scan-history</code> calls <code>git log -p</code>, which causes <code>git</code> itself to fetch missing blobs from the configured remote.</p>
+
+    <h2 id="read-the-code">Read the code <a class="heading-anchor" href="#read-the-code" aria-label="Link to section">#</a></h2>
+    <p>The entire package at <code>$tag</code> is $module_total_lines non-blank lines across $module_count modules (comments included, zero runtime dependencies):</p>
+    $modules_table_html
+
+    <h2 id="check-a-release">Check a release <a class="heading-anchor" href="#check-a-release" aria-label="Link to section">#</a></h2>
+    <p>Check out tag <code>$tag</code>, download the wheel from PyPI without installing it, verify its SHA-256 digest and PEP 740 PyPI attestation and diff the unpacked Python source against the checkout:</p>
+    <div class="command-block">
+      <pre class="command-scroll" tabindex="0"><code><span class="prompt-sigil" aria-hidden="true">$$ </span>git clone --depth 1 --branch $tag $repo_url
+<span class="prompt-sigil" aria-hidden="true">$$ </span>cd credactor
+<span class="prompt-sigil" aria-hidden="true">$$ </span>pip download --no-deps --only-binary=:all: credactor==$version
+<span class="prompt-sigil" aria-hidden="true">$$ </span>sha256sum credactor-$version-py3-none-any.whl
+<span class="prompt-sigil" aria-hidden="true">$$ </span>uvx pypi-attestations verify pypi --repository $repo_url credactor-$version-py3-none-any.whl
+<span class="prompt-sigil" aria-hidden="true">$$ </span>unzip -q credactor-$version-py3-none-any.whl -d whl_unpacked
+<span class="prompt-sigil" aria-hidden="true">$$ </span>diff -rq -x '__pycache__' credactor/ whl_unpacked/credactor/</code></pre>
+      <button type="button" class="copy-btn" aria-label="Copy release verification commands" title="Copy command">
+        <svg class="copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
+          <rect x="5.5" y="5.5" width="8" height="8" rx="1"></rect>
+          <path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"></path>
+        </svg>
+        <span class="sr-only">Copy command</span>
+      </button>
+    </div>
+    <div class="output-wrap">
+      <span class="output-label">output ($tag)</span>
+      <div class="output-block" tabindex="0" role="region" aria-label="Verification command output">
+        <pre><samp>...
+Saved ./credactor-2.7.5-py3-none-any.whl
+55c2c90e7fa1aab853290cbfcec1f3da444dfdddfec6786aa2704e37658ccb3e  credactor-2.7.5-py3-none-any.whl
+OK: credactor-2.7.5-py3-none-any.whl</samp></pre>
+      </div>
+    </div>
+    <p>PyPI uses PEP 740 attestations rather than GitHub artifact attestations, so <code>pypi-attestations verify pypi</code> checks them where <code>gh attestation verify</code> would not. The final <code>diff -rq</code> command exits <code>0</code> with no differences.</p>
+
+    <h2 id="how-releases-are-built">How releases are built <a class="heading-anchor" href="#how-releases-are-built" aria-label="Link to section">#</a></h2>
+    <p>As described in <a href="/docs/security-model/#supply-chain-hardening">Supply chain hardening</a>, release workflows install pinned dependencies with <code>--require-hashes</code>, verify the wheel and source distribution byte for byte against the git tag and publish to PyPI via OIDC trusted publishing without stored PyPI credentials.</p>
+    <p>These checks confirm that the distributed archive matches the tagged commit; they cannot by themselves prove that the source code is trustworthy.</p>
+
+    <h2 id="official-places">Official places <a class="heading-anchor" href="#official-places" aria-label="Link to section">#</a></h2>
+    <ul class="plain-list">
+      <li>PyPI package: <a href="$pypi_url"><code>credactor</code></a></li>
+      <li>Tool source repository and GitHub Action: <a href="$repo_url"><code>$action_uses</code></a></li>
+      <li>Site source repository: <a href="$site_repo_url"><code>credactor-dev/credactor.dev</code></a></li>
+      <li>Homebrew tap: <a href="$homebrew_formula_url"><code>$homebrew_tap</code></a></li>
+      <li>Documentation site: <code>https://credactor.dev</code></li>
+    </ul>
+    <p>Anything else using the Credactor name is not official.</p>
+
+    <h2 id="this-site">This site <a class="heading-anchor" href="#this-site" aria-label="Link to section">#</a></h2>
+    <p>This site sets no cookies, runs no analytics, makes zero requests to hosts outside <code>credactor.dev</code> and ships a strict <code>Content-Security-Policy</code> defined in <a href="$site_repo_url/blob/main/_headers"><code>_headers</code></a>.</p>
+    <p>Limit: whoever controls a website can alter install commands displayed on its pages. For any security-sensitive install, verify the package directly against PyPI and the git tag instead of trusting this page.</p>
+
+    $playground_trust_section
+  </article>
+
+  <aside class="docs-toc" aria-label="On this page">
+    <span class="note-label">on this page</span>
+    <ul class="toc-list">
+      <li><a href="#what-it-touches">What it touches</a></li>
+      <li><a href="#read-the-code">Read the code</a></li>
+      <li><a href="#check-a-release">Check a release</a></li>
+      <li><a href="#how-releases-are-built">How releases are built</a></li>
+      <li><a href="#official-places">Official places</a></li>
+      <li><a href="#this-site">This site</a></li>
+      <li><a href="#playground-wheel">The playground runs the same file</a></li>
+    </ul>
+  </aside>
+</div>

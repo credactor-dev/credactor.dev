@@ -1,0 +1,47 @@
+name: Site CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository and submodule
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.14"
+
+      - name: Install hash-pinned build dependencies
+        run: python -m pip install --require-hashes -r requirements-build.txt
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Build site and verify outputs
+        run: python build.py
+
+      - name: Check required deploy output files exist
+        run: |
+          test -f dist/_headers
+          test -f dist/.well-known/security.txt
+
+      - name: Scan repository with pinned credactor submodule
+        run: PYTHONPATH=tool python -B -m credactor --ci .
+
+      - name: Verify vendored wheel against VENDOR.lock and PyPI JSON API
+        run: python scripts/vendor.py --verify --verify-pypi

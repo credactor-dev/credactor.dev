@@ -1,0 +1,2 @@
+# Exclude the scratch fixture file during directory scans
+README.txt

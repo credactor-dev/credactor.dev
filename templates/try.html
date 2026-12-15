@@ -1,0 +1,172 @@
+<section class="playground-intro" aria-labelledby="try-title">
+  <h1 id="try-title">Try Credactor in your browser</h1>
+  <p class="lead">Runs the unmodified <code>credactor $version</code> wheel locally inside a browser Web Worker using WebAssembly.</p>
+  <p class="meta-line">
+    <span>Wheel: <code>credactor-$version-py3-none-any.whl</code></span>
+    <span class="meta-sep" aria-hidden="true">·</span>
+    <span>Runtime: Python $cpython_version via Pyodide $pyodide_version</span>
+    <span class="meta-sep" aria-hidden="true">·</span>
+    <a href="/trust/#playground-wheel">Verify wheel digest</a>
+  </p>
+  <p class="meta-line">SHA-256: <code class="try-sha">$wheel_sha256</code></p>
+  <p class="section-footnote">Credactor CI tests Python 3.11 to 3.13. The browser build runs inside Pyodide on CPython $cpython_version.</p>
+</section>
+
+<section class="no-js-only reading-col" aria-labelledby="no-js-title">
+  <h2 id="no-js-title">Run Credactor without JavaScript</h2>
+  <p>The interactive playground needs JavaScript and WebAssembly to load Python in this tab. To try Credactor locally from your terminal instead, install it and run a dry scan:</p>
+  <div class="command-block">
+    <pre class="command-scroll" tabindex="0"><code><span class="prompt-sigil" aria-hidden="true">$$ </span>pip install credactor
+<span class="prompt-sigil" aria-hidden="true">$$ </span>credactor --dry-run .</code></pre>
+  </div>
+  <div class="output-wrap">
+    <span class="output-label">output</span>
+    <div class="output-block" tabindex="0" role="region" aria-label="Sample dry-run output">
+      <pre><samp>======================================================================
+  CREDENTIAL SCAN REPORT  --  2 finding(s) in 1 file(s)
+======================================================================
+
+  FILE: config.py
+  ────────────────────────────────────────────────────────────
+  Line    1  <span class="sev-high">[HIGH]</span>  [variable:db_password]
+           db_password = "h8Tq<span class="redacted-mark">[REDACTED]</span>"
+  Line    2  <span class="sev-critical">[CRITICAL]</span>  [pattern:AWS access key]
+           aws_key = "AKIA<span class="redacted-mark">[REDACTED]</span>"
+
+======================================================================
+  ACTION REQUIRED: Rotate/revoke any real credentials above.
+  Use environment variables or a secrets manager instead.
+======================================================================</samp></pre>
+    </div>
+  </div>
+</section>
+
+<div id="playground-app" class="js-only" data-version="$version">
+  <div class="try-bar">
+    <p id="try-status" class="try-status" role="status" aria-live="polite">Python (about $playground_download_mb MB) downloads the first time you press Run, not before.</p>
+  </div>
+
+  <div class="try-notices reading-col">
+    <p>The secrets in these files were generated in your browser a moment ago. They aren't real. Don't paste real ones: nothing leaves this tab, and the page's <a href="$site_repo_url/blob/main/_headers">Content Security Policy</a> blocks requests to other hosts, but there's no reason to take the chance. Edits last until you reload.</p>
+  </div>
+
+  <div class="try-workspace">
+    <section class="try-files-pane" aria-labelledby="files-heading">
+      <div class="try-pane-head">
+        <h2 id="files-heading">Sample files</h2>
+        <div class="try-file-actions">
+          <button type="button" id="try-add-file-btn" class="try-btn">Add file</button>
+          <button type="button" id="try-delete-file-btn" class="try-btn">Delete file</button>
+          <button type="button" id="try-reset-btn" class="try-btn">Reset files</button>
+        </div>
+      </div>
+
+      <form id="try-add-form" class="try-add-form" hidden>
+        <label for="try-new-filename" class="try-field">File name
+          <input type="text" id="try-new-filename" class="try-input" placeholder="dir/example.py" maxlength="100" autocomplete="off" spellcheck="false">
+        </label>
+        <button type="submit" id="try-create-file-btn" class="try-btn try-btn-primary">Create</button>
+        <button type="button" id="try-cancel-file-btn" class="try-btn">Cancel</button>
+      </form>
+
+      <p id="try-file-error" class="try-error" role="alert" hidden></p>
+
+      <div id="try-tablist" class="try-tablist" role="tablist" aria-label="Sample project files"></div>
+
+      <div id="try-tabpanel" role="tabpanel" class="try-editor-wrap" aria-labelledby="files-heading">
+        <pre id="try-gutter" class="try-gutter" aria-hidden="true">1</pre>
+        <label for="try-editor" class="sr-only">Active file contents</label>
+        <textarea id="try-editor" class="try-editor" maxlength="1048576" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false" data-lt-active="false" wrap="off" aria-describedby="try-editor-hint"></textarea>
+      </div>
+      <p id="try-editor-hint" class="try-hint">Press Escape then Tab to leave the editor. Limit: 50 files, 1 MB total.</p>
+    </section>
+
+    <section class="try-run-pane" aria-labelledby="run-heading">
+      <div class="try-pane-head">
+        <h2 id="run-heading">Command and output</h2>
+        <button type="button" id="try-run-btn" class="try-btn try-btn-primary">Run</button>
+      </div>
+
+      <div class="try-controls">
+        <fieldset class="mode-switch">
+          <legend class="mode-legend">Mode</legend>
+          <label class="mode-option">
+            <input type="radio" name="try-mode" id="try-mode-dry" value="dry-run" checked>
+            <span>--dry-run</span>
+          </label>
+          <label class="mode-option">
+            <input type="radio" name="try-mode" id="try-mode-fix" value="fix-all">
+            <span>--fix-all --yes</span>
+          </label>
+        </fieldset>
+
+        <label class="try-field" for="try-format">Format
+          <select id="try-format" class="try-select">
+            <option value="text" selected>text</option>
+            <option value="json">json</option>
+            <option value="sarif">sarif</option>
+          </select>
+        </label>
+
+        <label class="try-field" for="try-replace-with">--replace-with
+          <select id="try-replace-with" class="try-select">
+            <option value="sentinel" selected>sentinel</option>
+            <option value="env">env</option>
+            <option value="custom">custom</option>
+          </select>
+        </label>
+
+        <label class="try-field" id="try-replacement-wrap" for="try-replacement" hidden>--replacement
+          <input type="text" id="try-replacement" class="try-input" value="REDACTED_DEV" maxlength="100" autocomplete="off" spellcheck="false">
+        </label>
+
+        <label class="try-field" for="try-scan-json">
+          <input type="checkbox" id="try-scan-json">
+          <span>--scan-json</span>
+        </label>
+      </div>
+
+      <div class="command-block">
+        <pre class="command-scroll" tabindex="0"><code id="try-cmd-preview">credactor --dry-run .</code></pre>
+      </div>
+
+      <div id="try-output-region" class="try-output-region" aria-live="polite">
+        <p id="try-exit-line" class="try-status">Press Run to scan these files.</p>
+
+        <div id="try-diffs-wrap" hidden>
+          <h3 class="try-sub">Changes written</h3>
+          <div id="try-diffs"></div>
+        </div>
+
+        <div id="try-backups-wrap" hidden>
+          <h3 class="try-sub">Backup files</h3>
+          <ul id="try-backups" class="plain-list"></ul>
+        </div>
+
+        <h3 id="try-output-title" class="try-sub" hidden>Tool output</h3>
+
+        <div id="try-stdout-wrap" hidden>
+          <span class="output-label">stdout</span>
+          <pre id="try-stdout" class="try-pre" tabindex="0"></pre>
+        </div>
+
+        <div id="try-stderr-wrap" hidden>
+          <span class="output-label">stderr</span>
+          <pre id="try-stderr" class="try-pre try-stderr" tabindex="0"></pre>
+          <p id="try-root-note" class="section-footnote" hidden>This warning comes from the browser sandbox, which reports every user as root. On your machine you won't see it unless you run as root.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="reading-col try-limits" aria-labelledby="limits-heading">
+    <h2 id="limits-heading">What the browser playground leaves out</h2>
+    <p>Four CLI features are omitted here because the playground runs in a browser filesystem without a git repository or interactive terminal:</p>
+    <ul class="plain-list">
+      <li><a href="/docs/manual/#interactive-default">Interactive per-finding confirmation</a> (<code>credactor .</code> without <code>--fix-all --yes</code>).</li>
+      <li><a href="/docs/manual/#--staged">Staged git diff scanning</a> with <code>--staged</code>.</li>
+      <li><a href="/docs/manual/#--scan-history">Git history scanning</a> with <code>--scan-history</code>.</li>
+      <li><a href="/docs/manual/#external-scanner-ingestion">External report ingestion</a> with <code>--from-gitleaks</code>, <code>--from-trufflehog</code> and <code>--from-betterleaks</code>.</li>
+    </ul>
+  </section>
+</div>
