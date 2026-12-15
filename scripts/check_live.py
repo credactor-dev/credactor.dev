@@ -59,8 +59,11 @@ class _AssetHostParser(HTMLParser):
                 self.resource_urls.append((t, data_url))
 
 
-def _fetch(url: str) -> tuple[int, object, bytes]:
-    req = urllib.request.Request(url, headers={"User-Agent": "credactor-dev-live-check/1.0"})
+def _fetch(url: str, *, accept_encoding: str | None = None) -> tuple[int, object, bytes]:
+    headers = {"User-Agent": "credactor-dev-live-check/1.0"}
+    if accept_encoding:
+        headers["Accept-Encoding"] = accept_encoding
+    req = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:
             return resp.status, resp.headers, resp.read()
@@ -130,10 +133,15 @@ def _parse_iso_utc(raw: str) -> datetime.datetime:
     return dt.astimezone(datetime.timezone.utc)
 
 
+DOWNLOAD_LABEL_RE = re.compile(r"Python \(about (\d+) MB\)")
+
+
 def check_live_site(
     base_url: str,
     *,
     pyodide_version: str = "314.0.8",
+    tool_version: str = "2.7.5",
+    expected_download_mb: int | None = None,
     now: datetime.datetime | None = None,
     min_expires_days: int = 60,
 ) -> list[str]:
@@ -150,6 +158,7 @@ def check_live_site(
         ("/try/worker.js", True),
     )
     home_body = b""
+    try_body = b""
     for path, is_playground in paths_to_check:
         status, hdrs, body = _fetch(base + path)
         if status != 200:
@@ -158,6 +167,8 @@ def check_live_site(
         errors.extend(_check_security_headers(path, hdrs, playground=is_playground))
         if path == "/":
             home_body = body
+        elif path == "/try/":
+            try_body = body
 
     # 2. Home page external resource check
     if home_body:
@@ -189,6 +200,54 @@ def check_live_site(
     except urllib.error.HTTPError as err:
         errors.append(f"{wasm_path}: HTTP {err.code}")
         err.close()
+
+    # 3b. Playground download label vs actual wire transfer size
+    if try_body:
+        try_text = try_body.decode("utf-8", errors="replace")
+        label_match = DOWNLOAD_LABEL_RE.search(try_text)
+        if not label_match:
+            errors.append("/try/: missing 'Python (about N MB)' download label")
+        else:
+            shown_mb = int(label_match.group(1))
+            if expected_download_mb is not None and shown_mb != expected_download_mb:
+                errors.append(
+                    f"/try/: download label shows {shown_mb} MB, site.toml expects {expected_download_mb} MB"
+                )
+            runtime_assets = (
+                f"/vendor/pyodide/{pyodide_version}/pyodide.js",
+                f"/vendor/pyodide/{pyodide_version}/pyodide-lock.json",
+                f"/vendor/pyodide/{pyodide_version}/pyodide.asm.mjs",
+                f"/vendor/pyodide/{pyodide_version}/pyodide.asm.wasm",
+                f"/vendor/pyodide/{pyodide_version}/python_stdlib.zip",
+                f"/vendor/credactor-{tool_version}-py3-none-any.whl",
+            )
+            total_wire_bytes = 0
+            any_compressed = False
+            asset_ok = True
+            for asset_path in runtime_assets:
+                a_status, a_hdrs, a_body = _fetch(base + asset_path, accept_encoding="br, gzip")
+                if a_status != 200 or not a_body:
+                    errors.append(f"{asset_path}: expected non-empty HTTP 200, got {a_status} ({len(a_body)} bytes)")
+                    asset_ok = False
+                    continue
+                total_wire_bytes += len(a_body)
+                enc = (a_hdrs.get("Content-Encoding") or "").split(",", 1)[0].strip().lower()
+                if enc not in ("", "identity"):
+                    any_compressed = True
+            if asset_ok:
+                if any_compressed:
+                    wire_mb = total_wire_bytes / 1_000_000
+                    if abs(wire_mb - shown_mb) > 1.0:
+                        errors.append(
+                            f"/try/: download label shows about {shown_mb} MB, but compressed transfer is "
+                            f"{wire_mb:.2f} MB ({total_wire_bytes} bytes)"
+                        )
+                else:
+                    uncompressed_mb = max(1, round(total_wire_bytes / 1_000_000))
+                    if shown_mb > uncompressed_mb:
+                        errors.append(
+                            f"/try/: download label ({shown_mb} MB) exceeds uncompressed runtime size ({uncompressed_mb} MB)"
+                        )
 
     # 4. security.txt RFC 9116 fields and Expires > 60 days
     sec_status, _, sec_body = _fetch(base + "/.well-known/security.txt")
@@ -239,15 +298,19 @@ def check_live_site(
     return errors
 
 
-def _default_pyodide_version(root: Path) -> str:
+def _load_site_defaults(root: Path) -> tuple[str, str, int | None]:
     cfg = root / "site.toml"
     if cfg.is_file():
         with cfg.open("rb") as fh:
             data = tomllib.load(fh)
-        ver = data.get("playground", {}).get("pyodide_version")
-        if ver:
-            return str(ver)
-    return "314.0.8"
+        pg = data.get("playground", {})
+        tl = data.get("tool", {})
+        pyodide_ver = str(pg.get("pyodide_version") or "314.0.8")
+        tool_ver = str(tl.get("version") or "2.7.5")
+        raw_mb = pg.get("download_mb")
+        dl_mb = raw_mb if isinstance(raw_mb, int) and not isinstance(raw_mb, bool) else None
+        return pyodide_ver, tool_ver, dl_mb
+    return "314.0.8", "2.7.5", None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -265,10 +328,12 @@ def main(argv: list[str] | None = None) -> int:
         help="Minimum remaining days required on security.txt Expires (default: 60).",
     )
     args = parser.parse_args(argv)
-    pyodide_ver = _default_pyodide_version(root)
+    pyodide_ver, tool_ver, dl_mb = _load_site_defaults(root)
     errors = check_live_site(
         args.url,
         pyodide_version=pyodide_ver,
+        tool_version=tool_ver,
+        expected_download_mb=dl_mb,
         min_expires_days=args.min_expires_days,
     )
     if errors:

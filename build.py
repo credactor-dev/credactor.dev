@@ -1423,7 +1423,20 @@ def _read_vendor_lock(root: Path, config: dict) -> dict[str, object]:
         if rel_path.endswith(("LICENSE", "CPYTHON-LICENSE")):
             continue
         runtime_bytes += int(entry.get("size", 0))
-    download_mb = max(1, round(runtime_bytes / 1_000_000))
+    uncompressed_mb = max(1, round(runtime_bytes / 1_000_000))
+    configured_mb = config.get("playground", {}).get("download_mb")
+    if configured_mb is not None:
+        if (
+            not isinstance(configured_mb, int)
+            or isinstance(configured_mb, bool)
+            or not (1 <= configured_mb <= uncompressed_mb)
+        ):
+            raise BuildError(
+                f"site.toml playground.download_mb must be an integer between 1 and {uncompressed_mb}, got {configured_mb!r}"
+            )
+        download_mb = configured_mb
+    else:
+        download_mb = uncompressed_mb
     return {
         "pyodide_version": pyodide_version,
         "cpython_version": cpython_version,

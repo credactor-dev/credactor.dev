@@ -152,6 +152,19 @@ class PlaygroundBuildChecksTests(unittest.TestCase):
         self.assertIn("totalFileBytesExceed(clean.updatedFiles, MAX_UPDATED_BYTES)", try_js)
         self.assertIn("isValidPath(bak.path, MAX_PATH_LENGTH + 20)", try_js)
 
+    def test_try_page_uses_configured_download_mb_and_validates_bounds(self) -> None:
+        try_html = (self.out_dir / "try" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("Python (about 6 MB) downloads the first time you press Run, not before.", try_html)
+        for bad_val in (0, True, 999):
+            bad_cfg = {
+                "playground": {
+                    "pyodide_version": self.config["playground"]["pyodide_version"],
+                    "download_mb": bad_val,
+                }
+            }
+            with self.assertRaises(build.BuildError):
+                build._read_vendor_lock(ROOT, bad_cfg)
+
 
 if __name__ == "__main__":
     unittest.main()
