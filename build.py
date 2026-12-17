@@ -1892,10 +1892,20 @@ def build_site(root: Path, out_dir: Path, *, font_cmap_reader=None) -> None:
             ignore=shutil.ignore_patterns("*.codepoints"),
         )
     (out_dir / "static").mkdir(parents=True, exist_ok=True)
-    for asset_name in ("favicon.svg", "favicon-32.png", "apple-touch-icon.png", "og-image.png"):
+    for asset_name in (
+        "favicon.svg",
+        "favicon-32.png",
+        "favicon-96.png",
+        "apple-touch-icon.png",
+        "og-image.png",
+    ):
         asset_src = root / "static" / asset_name
         if asset_src.is_file():
             shutil.copy2(asset_src, out_dir / "static" / asset_name)
+    # Browsers and search engines ask for /favicon.ico without reading the page.
+    ico_src = root / "static" / "favicon.ico"
+    if ico_src.is_file():
+        shutil.copy2(ico_src, out_dir / "favicon.ico")
 
     site_cfg = config["site"]
     tool_cfg = config["tool"]
