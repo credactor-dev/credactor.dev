@@ -161,99 +161,89 @@
 
   <section class="reading-col try-limits" aria-labelledby="limits-heading">
     <h2 id="limits-heading">More on the command line</h2>
-    <p>These five need a terminal, a git repository or another scanner's report, so they don't run on this page. The output is from Credactor $version, with <code>...</code> where lines are left out.</p>
+    <p>These don't run on this page. Real output from Credactor $version, with <code>...</code> where lines are cut.</p>
 
-    <h3><a href="/docs/manual/#interactive-default">Decide on each finding</a></h3>
-    <p>Without <code>--fix-all</code>, Credactor asks about one finding at a time.</p>
-    <div class="command-block">
-      <pre class="command-scroll" tabindex="0"><code><span class="prompt-sigil" aria-hidden="true">$$ </span>credactor .</code></pre>
+    <h3><a href="/docs/manual/#external-scanner-ingestion">Fix what other scanners found</a></h3>
+    <div class="output-block" tabindex="0" role="region" aria-label="Example: Fix what other scanners found">
+      <pre><code><span class="prompt-sigil" aria-hidden="true">$$ </span><b>gitleaks dir . -f json -r ../gl.json</b></code>
+<samp><span class="code-comment">...</span></samp>
+<code><span class="prompt-sigil" aria-hidden="true">$$ </span><b>trufflehog filesystem . --no-verification --json &gt; ../th.json</b></code>
+<samp><span class="code-comment">...</span></samp>
+<code><span class="prompt-sigil" aria-hidden="true">$$ </span><b>credactor --from-gitleaks ../gl.json \
+    --from-trufflehog ../th.json \
+    --fix-all .</b></code>
+<samp><span class="code-comment">...</span>
+  Line    1  <span class="sev-medium">[MEDIUM]</span>  [external:gitleaks:netlify-access-token]
+           netlify = "nfp_<span class="redacted-mark">[REDACTED]</span>"
+  Line    2  <span class="sev-medium">[MEDIUM]</span>  [external:trufflehog:FigmaPersonalAccessToken]
+           figma = "figd<span class="redacted-mark">[REDACTED]</span>"
+<span class="code-comment">...</span></samp>
+<code><span class="prompt-sigil" aria-hidden="true">$$ </span><b>cat sync.py</b></code>
+<samp>netlify = "<span class="redacted-mark">REDACTED_BY_CREDACTOR</span>"
+figma = "<span class="redacted-mark">REDACTED_BY_CREDACTOR</span>"</samp></pre>
     </div>
-    <span class="output-label">output</span>
-    <div class="output-block" tabindex="0" role="region" aria-label="Decide on each finding: output">
-      <pre><samp>  [1/2]  config.py  --  line 1
+
+    <h3><a href="/docs/manual/#partial-mask">Mask instead of remove</a></h3>
+    <div class="output-block" tabindex="0" role="region" aria-label="Example: Mask instead of remove">
+      <pre><code><span class="prompt-sigil" aria-hidden="true">$$ </span><b>credactor --fix-all --replace-with mask .</b></code>
+<samp><span class="code-comment">...</span>
+  Keep these fragments in the files? [y/N]: y
+<span class="code-comment">...</span></samp>
+<code><span class="prompt-sigil" aria-hidden="true">$$ </span><b>diff config.py.bak config.py</b></code>
+<samp><span class="code-comment">1,2c1,2
+&lt; db_password = "h8Tq2vKp9mRz4Wd"
+&lt; aws_key = "AKIAIOSFODNN7EXAMPLE"
+---</span>
+&gt; db_password = "<span class="redacted-mark">h8....Wd</span>"
+&gt; aws_key = "<span class="redacted-mark">AK....LE</span>"</samp></pre>
+    </div>
+
+    <h3><a href="/docs/manual/#--scan-history">Find deleted secrets in git history</a></h3>
+    <div class="output-block" tabindex="0" role="region" aria-label="Example: Find deleted secrets in git history">
+      <pre><code><span class="prompt-sigil" aria-hidden="true">$$ </span><b>cat config.py</b></code>
+<samp>import os</samp>
+<code><span class="prompt-sigil" aria-hidden="true">$$ </span><b>credactor --scan-history .</b></code>
+<samp><span class="code-comment">...</span>
+  FILE: config.py (commit dd6adab65c1d)
+  ------------------------------------------------------------
+  Line    1  <span class="sev-high">[HIGH]</span>  [variable:db_password]
+           db_password = "h8Tq<span class="redacted-mark">[REDACTED]</span>"
+<span class="code-comment">...</span></samp></pre>
+    </div>
+
+    <h3><a href="/docs/manual/#--staged">Stop a commit</a></h3>
+    <div class="output-block" tabindex="0" role="region" aria-label="Example: Stop a commit">
+      <pre><code><span class="prompt-sigil" aria-hidden="true">$$ </span><b>git add config.py</b></code>
+<code><span class="prompt-sigil" aria-hidden="true">$$ </span><b>credactor --staged --ci \
+    &amp;&amp; git commit -m "Add config"</b></code>
+<samp><span class="code-comment">...</span>
+  Line    1  <span class="sev-high">[HIGH]</span>  [variable:db_password]
+           db_password = "h8Tq<span class="redacted-mark">[REDACTED]</span>"
+<span class="code-comment">...</span></samp>
+<code><span class="prompt-sigil" aria-hidden="true">$$ </span><b>git status</b></code>
+<samp><span class="code-comment">...</span>
+No commits yet
+<span class="code-comment">...</span></samp></pre>
+    </div>
+
+    <h3><a href="/docs/manual/#interactive-default">Decide one by one</a></h3>
+    <div class="output-block" tabindex="0" role="region" aria-label="Example: Decide one by one">
+      <pre><code><span class="prompt-sigil" aria-hidden="true">$$ </span><b>credactor .</b></code>
+<samp><span class="code-comment">...</span>
+  [1/2]  config.py  --  line 1
   Type     : variable:db_password
   Severity : high
   Value    : h8Tq<span class="redacted-mark">[REDACTED]</span>
 
   Replace? [y/N]: y
-...
+<span class="code-comment">...</span>
   -&gt; Replaced.
 
   [2/2]  config.py  --  line 2
-  Type     : pattern:AWS access key
-  Severity : critical
-  Value    : AKIA<span class="redacted-mark">[REDACTED]</span>
-
+<span class="code-comment">...</span>
   Replace? [y/N]: n
-  -- Skipped.</samp></pre>
-    </div>
-
-    <h3><a href="/docs/manual/#partial-mask">Keep part of each secret</a></h3>
-    <p>Mask mode leaves a few characters so that you can recognise the token. It warns you and asks first.</p>
-    <div class="command-block">
-      <pre class="command-scroll" tabindex="0"><code><span class="prompt-sigil" aria-hidden="true">$$ </span>credactor --fix-all --replace-with mask .</code></pre>
-    </div>
-    <span class="output-label">output</span>
-    <div class="output-block" tabindex="0" role="region" aria-label="Keep part of each secret: output">
-      <pre><samp>  WARNING: mask mode does not fully redact. Part of each secret stays in the file.
-...
-  Rotate every secret that was ever committed or shared.
-  To remove secrets completely, run without --replace-with mask.
-  Keep these fragments in the files? [y/N]: y</samp></pre>
-    </div>
-    <span class="output-label">config.py afterwards</span>
-    <div class="output-block" tabindex="0" role="region" aria-label="Keep part of each secret: config.py afterwards">
-      <pre><samp>db_password = "h8....Wd"
-aws_key = "AK....LE"</samp></pre>
-    </div>
-
-    <h3><a href="/docs/manual/#--staged">Check what you are about to commit</a></h3>
-    <p>This scans the staged version of each file, even if you have changed the file since.</p>
-    <div class="command-block">
-      <pre class="command-scroll" tabindex="0"><code><span class="prompt-sigil" aria-hidden="true">$$ </span>git add config.py
-<span class="prompt-sigil" aria-hidden="true">$$ </span>credactor --staged</code></pre>
-    </div>
-    <span class="output-label">output</span>
-    <div class="output-block" tabindex="0" role="region" aria-label="Check what you are about to commit: output">
-      <pre><samp>  FILE: config.py
-  ------------------------------------------------------------
-  Line    2  <span class="sev-high">[HIGH]</span>  [variable:db_password]
-           db_password = "h8Tq<span class="redacted-mark">[REDACTED]</span>"</samp></pre>
-    </div>
-
-    <h3><a href="/docs/manual/#--scan-history">Find a secret that was deleted later</a></h3>
-    <p>Here the password is gone from the files, but an old commit still has it.</p>
-    <div class="command-block">
-      <pre class="command-scroll" tabindex="0"><code><span class="prompt-sigil" aria-hidden="true">$$ </span>credactor --scan-history .</code></pre>
-    </div>
-    <span class="output-label">output</span>
-    <div class="output-block" tabindex="0" role="region" aria-label="Find a secret that was deleted later: output">
-      <pre><samp>  FILE: config.py (commit dd6adab65c1d)
-  ------------------------------------------------------------
-  Line    1  <span class="sev-high">[HIGH]</span>  [variable:db_password]
-           db_password = "h8Tq<span class="redacted-mark">[REDACTED]</span>"</samp></pre>
-    </div>
-
-    <h3><a href="/docs/manual/#external-scanner-ingestion">Use a report from another scanner</a></h3>
-    <p>Credactor has no rule for Airtable tokens. Gitleaks does, and Credactor can fix what it found. TruffleHog and Betterleaks reports work too.</p>
-    <div class="command-block">
-      <pre class="command-scroll" tabindex="0"><code><span class="prompt-sigil" aria-hidden="true">$$ </span>gitleaks dir . -f json -r ../gitleaks.json
-<span class="prompt-sigil" aria-hidden="true">$$ </span>credactor --from-gitleaks ../gitleaks.json --fix-all .</code></pre>
-    </div>
-    <span class="output-label">output</span>
-    <div class="output-block" tabindex="0" role="region" aria-label="Use a report from another scanner: output">
-      <pre><samp>  FILE: sync.py
-  ------------------------------------------------------------
-  Line    1  <span class="sev-medium">[MEDIUM]</span>  [external:gitleaks:airtable-personnal-access-token]
-           patG<span class="redacted-mark">[REDACTED]</span>
-...
-  --fix-all will modify 1 file(s) with 1 replacement(s).
-...
-  Proceed? [y/N]: y</samp></pre>
-    </div>
-    <span class="output-label">sync.py afterwards</span>
-    <div class="output-block" tabindex="0" role="region" aria-label="Use a report from another scanner: sync.py afterwards">
-      <pre><samp>AIRTABLE = "REDACTED_BY_CREDACTOR"</samp></pre>
+  -- Skipped.
+<span class="code-comment">...</span></samp></pre>
     </div>
   </section>
 </div>

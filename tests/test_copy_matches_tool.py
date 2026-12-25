@@ -8,6 +8,7 @@ import os
 import re
 import secrets
 import select
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -60,17 +61,14 @@ class CopyMatchesToolTests(unittest.TestCase):
         self.assertEqual(matched, {"walker.py", "scanner.py", "patterns.py"})
 
 
-def run_tool(cwd: Path, *args: str, answers: tuple[str, ...] = ()) -> str:
-    """Run the pinned tool in a terminal, answer its prompts, and return the screen."""
+def run_in_terminal(cwd: Path, command: str, env: dict[str, str], answers: list[str]) -> str:
+    """Run a shell command in a terminal, answer its prompts, and return the screen."""
     import pty
 
-    env = {**os.environ, "PYTHONPATH": str(TOOL_DIR), "NO_COLOR": "1"}
     master, slave = pty.openpty()
-    cmd = [sys.executable, "-B", "-P", "-m", "credactor", *args]
-    proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=slave, stdout=slave, stderr=slave)
+    proc = subprocess.Popen(["sh", "-c", command], cwd=cwd, env=env, stdin=slave, stdout=slave, stderr=slave)
     os.close(slave)
     screen = b""
-    waiting = list(answers)
     deadline = time.monotonic() + 30
     try:
         while time.monotonic() < deadline:
@@ -82,8 +80,8 @@ def run_tool(cwd: Path, *args: str, answers: tuple[str, ...] = ()) -> str:
                 if not chunk:
                     break
                 screen += chunk
-                if waiting and screen.endswith(b"[y/N]: "):
-                    os.write(master, waiting.pop(0).encode() + b"\n")
+                if answers and screen.endswith(b"[y/N]: "):
+                    os.write(master, answers.pop(0).encode() + b"\n")
             elif proc.poll() is not None:
                 break
     finally:
@@ -103,74 +101,133 @@ def git(cwd: Path, *args: str) -> None:
     subprocess.run(["git", *args], cwd=cwd, env=env, check=True, capture_output=True)
 
 
+def example_steps(title: str) -> list[tuple[str, str]]:
+    """Return each command of an example on /try/ with the output shown under it."""
+    page = (ROOT / "templates" / "try.html").read_text(encoding="utf-8")
+    (block,) = re.findall(rf'aria-label="Example: {re.escape(title)}">\s*<pre>(.*?)</pre>', page, re.S)
+    if re.sub(r"<(code|samp)>.*?</\1>", "", block, flags=re.S).strip():
+        raise AssertionError(f"{title}: text outside <code> and <samp>")
+    steps: list[tuple[str, str]] = []
+    for tag, body in re.findall(r"<(code|samp)>(.*?)</\1>", block, re.S):
+        text = html.unescape(re.sub(r"<[^>]+>", "", body)).replace("$$", "$")
+        if tag == "code":
+            steps.append((text.removeprefix("$ "), ""))
+        else:
+            steps[-1] = (steps[-1][0], text)
+    return steps
+
+
+def shown_output_pattern(shown: str) -> str:
+    """Match the whole output. A line of three dots stands for one or more other lines."""
+    return "".join(r"(?:.*\n)+?" if line == "..." else re.escape(line) + r"\n" for line in shown.splitlines())
+
+
 @unittest.skipIf(sys.platform == "win32", "needs a POSIX terminal")
 class CommandLineExampleTests(unittest.TestCase):
-    """Run each command-line example on /try/ and compare it with the page."""
+    """Run the commands of each example on /try/ as shown and compare all of their output."""
 
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.dir = Path(tmp.name) / "project"
+        self.bin = Path(tmp.name) / "bin"
         self.dir.mkdir()
+        self.bin.mkdir()
+        self.config = self.dir / "config.py"
+        self.add_command("credactor", f'exec {shlex.quote(sys.executable)} -B -P -m credactor "$@"')
 
-    def assert_shown(self, title: str, screen: str, afterwards: str | None = None) -> None:
+    def add_command(self, name: str, script: str) -> None:
+        path = self.bin / name
+        path.write_text(f"#!/bin/sh\n{script}\n", encoding="utf-8")
+        path.chmod(0o755)
+
+    def check_example(self, title: str, *answers: str) -> None:
+        env = {
+            **os.environ,
+            "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}",
+            "PYTHONPATH": str(TOOL_DIR),
+            "NO_COLOR": "1",
+            "TERM": "dumb",
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_CONFIG_NOSYSTEM": "1",
+        }
+        waiting = list(answers)
+        for command, shown in example_steps(title):
+            screen = run_in_terminal(self.dir, command, env, waiting)
+            self.assertRegex(screen, rf"\A\n*{shown_output_pattern(shown)}\n*\Z", f"{title}: {command}")
+        self.assertEqual(waiting, [], f"{title}: prompts that were never asked")
+
+    def test_every_example_is_checked(self) -> None:
         page = (ROOT / "templates" / "try.html").read_text(encoding="utf-8")
-        blocks = re.findall(rf'aria-label="{title}: [^"]+">\s*<pre><samp>(.*?)</samp>', page, re.S)
-        shown = [html.unescape(re.sub(r"<[^>]+>", "", b)) for b in blocks]
-        self.assertEqual(len(shown), 1 if afterwards is None else 2, title)
-        at = 0
-        for part in shown[0].split("\n...\n"):
-            found = screen.find(part, at)
-            self.assertGreaterEqual(found, 0, f"{title}: not in the tool's output:\n{part}\n---\n{screen}")
-            at = found + len(part)
-        if afterwards is not None:
-            self.assertEqual(shown[1].strip(), afterwards.strip())
+        source = Path(__file__).read_text(encoding="utf-8")
+        section = page[page.index('id="limits-heading"') :]
+        titles = re.findall(r"<h3><a [^>]+>([^<]+)</a></h3>", section)
+        self.assertTrue(titles)
+        self.assertEqual(titles, re.findall(r'aria-label="Example: ([^"]+)"', section))
+        for title in titles:
+            self.assertIn(f'self.check_example("{title}"', source)
 
-    def test_interactive(self) -> None:
-        (self.dir / "config.py").write_text(SAMPLE, encoding="utf-8")
-        self.assert_shown("Decide on each finding", run_tool(self.dir, ".", answers=("y", "n")))
+    def test_other_scanners(self) -> None:
+        # The scanners are not needed here: stand-ins take the arguments shown on the page,
+        # and write reports with the fields that Credactor reads.
+        netlify = "nfp_" + secrets.token_hex(18)
+        figma = "figd_" + secrets.token_hex(20)
+        (self.dir / "sync.py").write_text(f'netlify = "{netlify}"\nfigma = "{figma}"\n', encoding="utf-8")
+        gitleaks = [
+            {
+                "RuleID": "netlify-access-token",
+                "File": "sync.py",
+                "StartLine": 1,
+                "Match": f'netlify = "{netlify}"',
+                "Secret": netlify,
+            }
+        ]
+        trufflehog = [
+            {
+                "DetectorName": name,
+                "Raw": raw,
+                "Verified": False,
+                "SourceMetadata": {"Data": {"Filesystem": {"file": "sync.py", "line": line}}},
+            }
+            for name, raw, line in (
+                ("FigmaPersonalAccessToken", figma, 2),
+                ("Netlify", netlify, 1),
+            )
+        ]
+        (self.bin / "gitleaks.out").write_text(json.dumps(gitleaks), encoding="utf-8")
+        (self.bin / "trufflehog.out").write_text("".join(json.dumps(f) + "\n" for f in trufflehog), encoding="utf-8")
+        self.add_command(
+            "gitleaks", '[ "$*" = "dir . -f json -r ../gl.json" ] && cat "$0.out" > ../gl.json && echo "leaks found: 1"'
+        )
+        self.add_command(
+            "trufflehog",
+            '[ "$*" = "filesystem . --no-verification --json" ] && cat "$0.out" && echo "finished scanning" >&2',
+        )
+        code, out, _ = _run_credactor_cli(["--dry-run", "--no-color", str(self.dir)])
+        self.assertEqual(code, 0, out)
+        self.check_example("Fix what other scanners found", "y")
 
     def test_mask(self) -> None:
-        config = self.dir / "config.py"
-        config.write_text(SAMPLE, encoding="utf-8")
-        screen = run_tool(self.dir, "--fix-all", "--replace-with", "mask", ".", answers=("y", "y"))
-        self.assert_shown("Keep part of each secret", screen, config.read_text(encoding="utf-8"))
-
-    def test_staged(self) -> None:
-        config = self.dir / "config.py"
-        git(self.dir, "init", "-q")
-        config.write_text("import os\n" + SAMPLE.splitlines()[0] + "\n", encoding="utf-8")
-        git(self.dir, "add", "config.py")
-        config.write_text("import os\n", encoding="utf-8")
-        self.assert_shown("Check what you are about to commit", run_tool(self.dir, "--staged"))
+        self.config.write_text(SAMPLE, encoding="utf-8")
+        self.check_example("Mask instead of remove", "y", "y")
 
     def test_history(self) -> None:
-        config = self.dir / "config.py"
         git(self.dir, "init", "-q")
-        config.write_text(SAMPLE.splitlines()[0] + "\n", encoding="utf-8")
+        self.config.write_text(SAMPLE.splitlines()[0] + "\n", encoding="utf-8")
         git(self.dir, "add", "config.py")
         git(self.dir, "commit", "-qm", "a")
-        config.write_text("import os\n", encoding="utf-8")
+        self.config.write_text("import os\n", encoding="utf-8")
         git(self.dir, "commit", "-qam", "b")
-        self.assertIn("[OK]", run_tool(self.dir, "--dry-run", "."))
-        self.assert_shown("Find a secret that was deleted later", run_tool(self.dir, "--scan-history", "."))
+        self.check_example("Find deleted secrets in git history")
 
-    def test_gitleaks_report(self) -> None:
-        # Gitleaks is not needed here: the report has the fields it writes.
-        token = "patG" + secrets.token_hex(7)[:13] + "." + secrets.token_hex(32)
-        source = self.dir / "sync.py"
-        source.write_text(f'AIRTABLE = "{token}"\n', encoding="utf-8")
-        self.assertIn("[OK]", run_tool(self.dir, "--dry-run", "."))
-        finding = {
-            "RuleID": "airtable-personnal-access-token",
-            "File": "sync.py",
-            "StartLine": 1,
-            "Match": token,
-            "Secret": token,
-        }
-        (self.dir.parent / "gitleaks.json").write_text(json.dumps([finding]), encoding="utf-8")
-        screen = run_tool(self.dir, "--from-gitleaks", "../gitleaks.json", "--fix-all", ".", answers=("y",))
-        self.assert_shown("Use a report from another scanner", screen, source.read_text(encoding="utf-8"))
+    def test_staged(self) -> None:
+        git(self.dir, "init", "-q")
+        self.config.write_text(SAMPLE.splitlines()[0] + "\n", encoding="utf-8")
+        self.check_example("Stop a commit")
+
+    def test_interactive(self) -> None:
+        self.config.write_text(SAMPLE, encoding="utf-8")
+        self.check_example("Decide one by one", "y", "n")
 
 
 if __name__ == "__main__":
