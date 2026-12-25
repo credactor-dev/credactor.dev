@@ -184,6 +184,8 @@ def refresh_vendor(root: Path) -> None:
 
         for name in sorted(PYODIDE_KEEP_FILES):
             fpath = pyodide_dest / name
+            # These two hold CPython's interpreter and standard library as well.
+            has_cpython = name in ("pyodide.asm.wasm", "python_stdlib.zip")
             rel = f"pyodide/{pyodide_version}/{name}"
             files_manifest.append(
                 {
@@ -192,7 +194,7 @@ def refresh_vendor(root: Path) -> None:
                     "size": fpath.stat().st_size,
                     "source_url": pyodide_url,
                     "project": f"Pyodide {pyodide_version}",
-                    "license": "MPL-2.0",
+                    "license": "MPL-2.0 AND PSF-2.0" if has_cpython else "MPL-2.0",
                 }
             )
 

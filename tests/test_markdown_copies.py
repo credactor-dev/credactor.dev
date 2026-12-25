@@ -75,9 +75,11 @@ class MarkdownCopyBuildTests(unittest.TestCase):
     def test_trust_markdown_matches_the_page(self) -> None:
         md = (self.out_dir / "trust.md").read_text(encoding="utf-8")
         html_page = (self.out_dir / "trust" / "index.html").read_text(encoding="utf-8")
-        self.assertIn("# Verify release 2.7.5 yourself", md)
-        self.assertIn("$ pip download --no-deps --only-binary=:all: credactor==2.7.5", md)
-        self.assertIn("| **Total (15 modules)** |", md)
+        version = build.load_config(ROOT)["tool"]["version"]
+        modules = len(list((ROOT / "tool" / "credactor").glob("*.py")))
+        self.assertIn(f"# Verify release {version} yourself", md)
+        self.assertIn(f"$ pip download --no-deps --only-binary=:all: credactor=={version}", md)
+        self.assertIn(f"| **Total ({modules} modules)** |", md)
         self.assertIn("## The playground runs the same file", md)
         prose = re.sub(r"^```.*?^```", "", md, flags=re.M | re.S)
         self.assertNotRegex(prose, r"<[a-z]", "HTML left in trust.md")

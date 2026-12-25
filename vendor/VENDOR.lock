@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "credactor_wheel": {
-    "filename": "credactor-2.7.5-py3-none-any.whl",
-    "sha256": "55c2c90e7fa1aab853290cbfcec1f3da444dfdddfec6786aa2704e37658ccb3e",
-    "pypi_json_url": "https://pypi.org/pypi/credactor/2.7.5/json",
-    "download_url": "https://files.pythonhosted.org/packages/6a/ab/3209902c4d649f1ca89e1a020138e9132865339676520e0158f8d7080e9a/credactor-2.7.5-py3-none-any.whl"
+    "filename": "credactor-2.8.0-py3-none-any.whl",
+    "sha256": "fde8fb301432212fd406286627640acc365db26d6edf9901129fcd785bb3aaea",
+    "pypi_json_url": "https://pypi.org/pypi/credactor/2.8.0/json",
+    "download_url": "https://files.pythonhosted.org/packages/9b/94/c4034d09d9fb8844b56e0372bbe8f717c59875337af8a6882790ce079013/credactor-2.8.0-py3-none-any.whl"
   },
   "pyodide": {
     "version": "314.0.8",
@@ -14,11 +14,11 @@
   },
   "files": [
     {
-      "path": "credactor-2.7.5-py3-none-any.whl",
-      "sha256": "55c2c90e7fa1aab853290cbfcec1f3da444dfdddfec6786aa2704e37658ccb3e",
-      "size": 113412,
-      "source_url": "https://files.pythonhosted.org/packages/6a/ab/3209902c4d649f1ca89e1a020138e9132865339676520e0158f8d7080e9a/credactor-2.7.5-py3-none-any.whl",
-      "project": "credactor 2.7.5",
+      "path": "credactor-2.8.0-py3-none-any.whl",
+      "sha256": "fde8fb301432212fd406286627640acc365db26d6edf9901129fcd785bb3aaea",
+      "size": 180736,
+      "source_url": "https://files.pythonhosted.org/packages/9b/94/c4034d09d9fb8844b56e0372bbe8f717c59875337af8a6882790ce079013/credactor-2.8.0-py3-none-any.whl",
+      "project": "credactor 2.8.0",
       "license": "Apache-2.0"
     },
     {
@@ -59,7 +59,7 @@
       "size": 9597892,
       "source_url": "https://github.com/pyodide/pyodide/releases/download/314.0.8/pyodide-core-314.0.8.tar.bz2",
       "project": "Pyodide 314.0.8",
-      "license": "MPL-2.0"
+      "license": "MPL-2.0 AND PSF-2.0"
     },
     {
       "path": "pyodide/314.0.8/pyodide.js",
@@ -75,7 +75,7 @@
       "size": 2545550,
       "source_url": "https://github.com/pyodide/pyodide/releases/download/314.0.8/pyodide-core-314.0.8.tar.bz2",
       "project": "Pyodide 314.0.8",
-      "license": "MPL-2.0"
+      "license": "MPL-2.0 AND PSF-2.0"
     }
   ]
 }

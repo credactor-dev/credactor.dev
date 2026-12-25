@@ -33,7 +33,10 @@ class SluggerTests(unittest.TestCase):
         md = MarkdownIt("commonmark", {"html": False}).enable("table")
         total_headings = 0
         for site_path, rendered in docs.items():
-            raw_tokens = md.parse((TOOL_DIR / rendered.source_rel).read_text(encoding="utf-8"))
+            source = (TOOL_DIR / rendered.source_rel).read_text(encoding="utf-8")
+            if rendered.source_rel == "CHANGELOG.md":
+                source = build.EMPTY_UNRELEASED_RE.sub("", source)
+            raw_tokens = md.parse(source)
             md_heading_count = sum(1 for t in raw_tokens if t.type == "heading_open")
             self.assertEqual(len(rendered.headings), md_heading_count)
             total_headings += md_heading_count
@@ -46,6 +49,14 @@ class SluggerTests(unittest.TestCase):
         changelog = docs["/changelog/"]
         self.assertIn("v2.7.5", changelog.heading_ids)
         self.assertIn('id="v2.7.5"', changelog.html)
+        self.assertNotIn("[Unreleased]", changelog.html)
+
+    def test_only_an_empty_unreleased_section_is_dropped(self) -> None:
+        strip = build.EMPTY_UNRELEASED_RE.sub
+        release = "## [2.0.0] - 2026-01-01\n\n- A.\n"
+        self.assertEqual(strip("", "# C\n\n## [Unreleased]\n\n" + release), "# C\n\n" + release)
+        kept = "## [Unreleased]\n\n- New.\n\n" + release
+        self.assertEqual(strip("", kept), kept)
 
 
 class LinkMapTests(unittest.TestCase):

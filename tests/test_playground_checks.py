@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import tempfile
@@ -48,6 +49,15 @@ class PlaygroundBuildChecksTests(unittest.TestCase):
         self.assertNotIn("__PYODIDE_VERSION__", worker_text)
         self.assertNotIn("__WHEEL_FILENAME__", worker_text)
         self.assertNotIn("__WHEEL_SHA256__", worker_text)
+
+    def test_page_loads_the_worker_by_content_hash(self) -> None:
+        worker = (self.out_dir / "try" / "worker.js").read_bytes()
+        digest = hashlib.sha256(worker).hexdigest()[:8]
+        (built_js,) = (self.out_dir / "static" / "js").glob("try.*.js")
+        text = built_js.read_text(encoding="utf-8")
+        self.assertIn(f'var WORKER_URL = "/try/worker.js?v={digest}";', text)
+        self.assertNotIn("__WORKER_HASH__", text)
+        self.assertIn("msg.credactorVersion !== app.dataset.version", text)
 
     def test_try_script_only_loaded_on_try_page_with_sri(self) -> None:
         try_html = (self.out_dir / "try" / "index.html").read_text(encoding="utf-8")
@@ -141,6 +151,18 @@ class PlaygroundBuildChecksTests(unittest.TestCase):
         self.assertIn("if 'ingest' in data:", worker)
         self.assertIn("len(rep) > _max_replacement_len", worker)
         self.assertIn("updated_bytes > _updated_limit", worker)
+        # A run leaves nothing from the files behind in Python's caches.
+        cleanup = worker.split('"finally:"', 1)[1]
+        for step in ("_clog.configure(False)", "re.purge()", "cache_clear()", "_files.clear()", "del _run", "gc.collect()"):
+            self.assertIn(step, cleanup)
+
+    def test_mask_mode_is_refused_and_explained(self) -> None:
+        # Mask mode needs an answer at a terminal, so the page must not offer it.
+        try_html = (self.out_dir / "try" / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn('value="mask"', try_html)
+        self.assertIn('href="/docs/manual/#partial-mask"', try_html)
+        worker = (ROOT / "try" / "worker.js").read_text(encoding="utf-8")
+        self.assertIn('mode !== "env" && mode !== "custom"', worker)
 
     def test_try_ui_enforces_editor_maxlength_and_bounded_results(self) -> None:
         try_html = (self.out_dir / "try" / "index.html").read_text(encoding="utf-8")
@@ -148,13 +170,16 @@ class PlaygroundBuildChecksTests(unittest.TestCase):
         self.assertIn('maxlength="1048576"', try_html)
         try_js = (ROOT / "static" / "js" / "try.js").read_text(encoding="utf-8")
         self.assertIn('var SAMPLES_URL = "/samples/manifest.json";', try_js)
-        self.assertIn('var WORKER_URL = "/try/worker.js";', try_js)
+        self.assertIn('var WORKER_URL = "/try/worker.js?v=__WORKER_HASH__";', try_js)
         self.assertIn("totalFileBytesExceed(clean.updatedFiles, MAX_UPDATED_BYTES)", try_js)
         self.assertIn("isValidPath(bak.path, MAX_PATH_LENGTH + 20)", try_js)
 
     def test_try_page_uses_configured_download_mb_and_validates_bounds(self) -> None:
         try_html = (self.out_dir / "try" / "index.html").read_text(encoding="utf-8")
-        self.assertIn("Python (about 6 MB) downloads the first time you press Run, not before.", try_html)
+        download_mb = self.config["playground"]["download_mb"]
+        self.assertIn(
+            f"Python (about {download_mb} MB) downloads when you first press Run.", try_html
+        )
         for bad_val in (0, True, 999):
             bad_cfg = {
                 "playground": {

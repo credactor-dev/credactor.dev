@@ -2,7 +2,7 @@
 
 > Credactor is a command-line tool that rewrites hardcoded secrets in source files in place, from its own scan or from a Gitleaks, TruffleHog or Betterleaks report, and keeps a backup of each file it changes. These docs cover release $version.
 
-Install with `pip install credactor`. It needs Python 3.11 or newer and has no runtime dependencies. Licence: $license. Start with `credactor --dry-run .`, which reports findings and changes nothing.
+Install with `pip install credactor`. It needs Python 3.11 or newer and has no required dependencies. Licence: $license. Start with `credactor --dry-run .`, which reports findings and changes nothing.
 
 ## Docs
 

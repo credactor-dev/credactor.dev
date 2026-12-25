@@ -139,8 +139,8 @@ DOWNLOAD_LABEL_RE = re.compile(r"Python \(about (\d+) MB\)")
 def check_live_site(
     base_url: str,
     *,
-    pyodide_version: str = "314.0.8",
-    tool_version: str = "2.7.5",
+    pyodide_version: str,
+    tool_version: str,
     expected_download_mb: int | None = None,
     now: datetime.datetime | None = None,
     min_expires_days: int = 60,
@@ -299,18 +299,11 @@ def check_live_site(
 
 
 def _load_site_defaults(root: Path) -> tuple[str, str, int | None]:
-    cfg = root / "site.toml"
-    if cfg.is_file():
-        with cfg.open("rb") as fh:
-            data = tomllib.load(fh)
-        pg = data.get("playground", {})
-        tl = data.get("tool", {})
-        pyodide_ver = str(pg.get("pyodide_version") or "314.0.8")
-        tool_ver = str(tl.get("version") or "2.7.5")
-        raw_mb = pg.get("download_mb")
-        dl_mb = raw_mb if isinstance(raw_mb, int) and not isinstance(raw_mb, bool) else None
-        return pyodide_ver, tool_ver, dl_mb
-    return "314.0.8", "2.7.5", None
+    with (root / "site.toml").open("rb") as fh:
+        data = tomllib.load(fh)
+    raw_mb = data["playground"].get("download_mb")
+    dl_mb = raw_mb if isinstance(raw_mb, int) and not isinstance(raw_mb, bool) else None
+    return str(data["playground"]["pyodide_version"]), str(data["tool"]["version"]), dl_mb
 
 
 def main(argv: list[str] | None = None) -> int:

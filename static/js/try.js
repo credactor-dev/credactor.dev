@@ -17,7 +17,9 @@
   var MAX_HIGHLIGHT_SPANS = 2000;
   var MAX_DIFF_RENDER_LINES = 2000;
   var RUN_TIMEOUT_MS = 15000;
-  var WORKER_URL = "/try/worker.js";
+  // The build fills in the worker's content hash, so a browser that cached the
+  // worker of an earlier release never pairs it with this page.
+  var WORKER_URL = "/try/worker.js?v=__WORKER_HASH__";
   var SAMPLES_URL = "/samples/manifest.json";
   var VALID_PATH_RE = /^[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)?$/;
   var CONTROL_CHAR_RE = /[\u0000-\u001F\u007F-\u009F]/;
@@ -102,6 +104,7 @@
   var running = false;
   var nextRunId = 1;
   var activeRunId = 0;
+  var activeRunIsFix = false;
   var activeTimeout = null;
   var lastGutterLines = 0;
   var utf8Encoder = new TextEncoder();
@@ -596,7 +599,7 @@
     return clean;
   }
 
-  function exitMeaning(code, changedFiles) {
+  function exitMeaning(code, changedFiles, fixRun) {
     if (code === 0) {
       return changedFiles > 0
         ? "Exit 0: every finding was replaced, in " + changedFiles + " file(s). " +
@@ -604,10 +607,12 @@
         : "Exit 0: no findings.";
     }
     if (code === 1) {
-      return "Exit 1: findings detected.";
+      return fixRun
+        ? "Exit 1: some findings were not replaced. The tool output below says why."
+        : "Exit 1: findings detected.";
     }
     if (code === 2) {
-      return "Exit 2: configuration or invocation error.";
+      return "Exit 2: the run stopped with an error. See stderr below.";
     }
     return "Exit " + code + ".";
   }
@@ -628,7 +633,11 @@
       return;
     }
 
-    exitLineEl.textContent = exitMeaning(msg.exitCode, msg.diffs.length);
+    // A .bak file in the diffs is a backup that was overwritten, not a fixed file.
+    var fixedFiles = msg.diffs.filter(function (item) {
+      return !/\.bak$/.test(item.path);
+    }).length;
+    exitLineEl.textContent = exitMeaning(msg.exitCode, fixedFiles, activeRunIsFix);
 
     if (msg.stdout) {
       renderTokenizedText(stdoutEl, showInvisible(msg.stdout));
@@ -638,7 +647,7 @@
     if (msg.stderr) {
       stderrEl.textContent = showInvisible(msg.stderr);
       stderrWrapEl.hidden = false;
-      if (msg.stderr.toLowerCase().indexOf("root") !== -1) {
+      if (msg.stderr.indexOf("[WARN] Running as root") !== -1) {
         rootNoteEl.hidden = false;
       }
     }
@@ -698,6 +707,8 @@
     setRunning(false);
     runBtn.disabled = false;
     statusEl.textContent = message;
+    clearOutputs();
+    exitLineEl.textContent = "Python is not running. The message above says why.";
   }
 
   function startWorkerLoad(onReady) {
@@ -723,6 +734,10 @@
           exitLineEl.textContent = capText(msg.message, 200);
         }
       } else if (msg.type === "ready") {
+        if (msg.credactorVersion !== app.dataset.version) {
+          resetWorkerAfterFailure("This page is from another release. Reload it to try the current one.");
+          return;
+        }
         loading = false;
         runtimeReady = true;
         statusEl.textContent =
@@ -801,6 +816,7 @@
     var runId = nextRunId++;
     activeRunId = runId;
     var args = buildArgs();
+    activeRunIsFix = args.indexOf("--fix-all") !== -1;
     statusEl.textContent = "Running Credactor...";
     exitLineEl.textContent = "Running...";
 

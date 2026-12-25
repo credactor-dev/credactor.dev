@@ -1,0 +1,12 @@
+# Gitleaks settings for this repository, on top of its default rules.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Documented example password from the Credactor README, not a live credential"
+regexTarget = "secret"
+regexes = ['^h8Tq2vKp9mRz4Wd$']
+
+[[allowlists]]
+description = "The tool/ submodule is a separate repository with fake secrets in its tests"
+paths = ['^tool/']
