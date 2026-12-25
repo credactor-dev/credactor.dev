@@ -12,6 +12,13 @@ import build
 from scripts import check_live, serve
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+PYODIDE_VERSION, TOOL_VERSION, DOWNLOAD_MB = check_live._load_site_defaults(REPO_ROOT)
+
+
+def check(url: str, **kwargs) -> list[str]:
+    return check_live.check_live_site(
+        url, pyodide_version=PYODIDE_VERSION, tool_version=TOOL_VERSION, **kwargs
+    )
 
 
 class CheckLiveTests(unittest.TestCase):
@@ -31,12 +38,12 @@ class CheckLiveTests(unittest.TestCase):
         self._tmp.cleanup()
 
     def test_check_live_passes_against_serve_py(self) -> None:
-        errors = check_live.check_live_site(self.base_url, expected_download_mb=6)
+        errors = check(self.base_url, expected_download_mb=DOWNLOAD_MB)
         self.assertEqual(errors, [])
 
     def test_check_live_catches_download_label_mismatch(self) -> None:
-        errors = check_live.check_live_site(self.base_url, expected_download_mb=14)
-        self.assertTrue(any("download label shows 6 MB" in e for e in errors), errors)
+        errors = check(self.base_url, expected_download_mb=14)
+        self.assertTrue(any(f"download label shows {DOWNLOAD_MB} MB" in e for e in errors), errors)
 
     def test_check_live_catches_compressed_transfer_mismatch(self) -> None:
         orig_end_headers = serve.HeaderEnforcingHandler.end_headers
@@ -56,8 +63,8 @@ class CheckLiveTests(unittest.TestCase):
         th = threading.Thread(target=srv.serve_forever, daemon=True)
         th.start()
         try:
-            # Uncompressed vendor assets served with Content-Encoding: gzip total ~14 MB while label says 6 MB.
-            errors = check_live.check_live_site(f"http://127.0.0.1:{srv.server_address[1]}", expected_download_mb=6)
+            # Uncompressed vendor assets served with Content-Encoding: gzip total ~14 MB, about twice what the label says.
+            errors = check(f"http://127.0.0.1:{srv.server_address[1]}", expected_download_mb=DOWNLOAD_MB)
             self.assertTrue(any("compressed transfer is" in e for e in errors), errors)
         finally:
             srv.shutdown()
@@ -72,7 +79,7 @@ class CheckLiveTests(unittest.TestCase):
             for ln in text.splitlines()
         ]
         sec_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-        errors = check_live.check_live_site(self.base_url)
+        errors = check(self.base_url)
         self.assertTrue(any("Expires too soon" in e for e in errors), errors)
 
 

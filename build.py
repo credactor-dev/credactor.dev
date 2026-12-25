@@ -68,6 +68,8 @@ CHANGELOG_HEADING_RE = re.compile(
     r"""^##\s+\[([^\]]+)\]\s*-\s*(\d{4}-\d{2}-\d{2})\s*$""",
     re.MULTILINE,
 )
+# The site shows a released tag, so an empty Unreleased section says nothing.
+EMPTY_UNRELEASED_RE = re.compile(r"^## \[Unreleased\]\s*(?=^## )", re.MULTILINE)
 CHANGELOG_INLINE_RE = re.compile(r"""^\[?(\d+\.\d+\.\d+)\]?\s*-\s*\d{4}-\d{2}-\d{2}$""")
 SHORTCODE_RE = re.compile(r""":[A-Za-z0-9_+-]+:""")
 CODE_TOKEN_RE = re.compile(r"""(\[(?:CRITICAL|HIGH|MEDIUM|LOW|REDACTED)\])""")
@@ -864,6 +866,8 @@ def render_all_tool_docs(root: Path, config: dict) -> dict[str, RenderedDoc]:
         if not src_file.is_file():
             raise BuildError(f"Missing tool doc source: {src_file}")
         text = src_file.read_text(encoding="utf-8")
+        if rel_src == "CHANGELOG.md":
+            text = EMPTY_UNRELEASED_RE.sub("", text)
         doc = render_markdown_doc(
             text,
             rel_src,
@@ -1104,11 +1108,15 @@ def _load_template(root: Path, name: str) -> string.Template:
     return string.Template(path.read_text(encoding="utf-8"))
 
 
-def _hash_and_copy_asset(src: Path, dest_dir: Path, url_prefix: str) -> tuple[str, str]:
+def _hash_and_copy_asset(
+    src: Path, dest_dir: Path, url_prefix: str, *, replacements: dict[str, str] | None = None
+) -> tuple[str, str]:
     """Copy asset with content hash in filename and return (public_url_path, sha384_sri)."""
     if not src.is_file():
         raise BuildError(f"Missing static asset: {src}")
     raw = src.read_bytes()
+    for placeholder, value in (replacements or {}).items():
+        raw = raw.replace(placeholder.encode("ascii"), value.encode("ascii"))
     short_hash = hashlib.sha256(raw).hexdigest()[:8]
     sri = "sha384-" + base64.b64encode(hashlib.sha384(raw).digest()).decode("ascii")
     hashed_name = f"{src.stem}.{short_hash}{src.suffix}"
@@ -1178,13 +1186,17 @@ MODULE_DESCRIPTIONS: dict[str, str] = {
     "config.py": ".credactor.toml discovery, parsing and validation",
     "gitignore.py": ".gitignore pattern loading and path matching",
     "ingest.py": "Gitleaks JSON, Betterleaks JSON and TruffleHog NDJSON report ingestion",
+    "literals.py": "String literals that an environment lookup can replace, per language",
+    "masking.py": "Partial masks for --replace-with mask",
     "patterns.py": "Provider regexes, credential variable patterns and safe-value lists",
+    "quoted.py": "Name and value pairs inside quoted text",
     "redactor.py": "Atomic temp-file rewrites, mode 0600 backups and replacement formatting",
     "report.py": "Masked text, JSON and SARIF 2.1.0 report formatting",
-    "scanner.py": "Line-level and multi-line PEM/PGP secret scanning",
+    "scanner.py": "Secret detection in lines, multi-line strings and PEM/PGP blocks",
+    "shell.py": "Open quotes, groups and heredocs in shell scripts",
     "suppressions.py": "Inline ignore comments and .credactorignore matching",
     "types.py": "Shared Finding dictionary definition",
-    "utils.py": "Shannon entropy calculation and file encoding detection",
+    "utils.py": "Entropy calculation, file encoding detection and masking of reported values",
     "walker.py": "Directory traversal, git-staged collection and commit-history scanning",
 }
 
@@ -1199,6 +1211,8 @@ def _render_modules_table(root: Path, repo_url: str, tag: str) -> tuple[str, int
         count = sum(1 for ln in py_path.read_text(encoding="utf-8").splitlines() if ln.strip())
         total_lines += count
         desc = MODULE_DESCRIPTIONS.get(py_path.name, "")
+        if not desc:
+            raise BuildError(f"No MODULE_DESCRIPTIONS entry for credactor/{py_path.name}")
         blob = f"{repo_url.rstrip('/')}/blob/{tag}/credactor/{py_path.name}"
         rows.append(
             "<tr>"
@@ -1859,6 +1873,10 @@ def run_build_checks(
         expected_sha = str(lock_meta["wheel_sha256"])
         if expected_sha and expected_sha not in worker_text:
             raise BuildError("Built try/worker.js missing VENDOR.lock wheel sha256")
+        worker_url = "/try/worker.js?v=" + hashlib.sha256(worker_out.read_bytes()).hexdigest()[:8]
+        try_scripts = list(js_dir.glob("try.*.js"))
+        if len(try_scripts) != 1 or f'"{worker_url}"' not in try_scripts[0].read_text(encoding="utf-8"):
+            raise BuildError(f"Built try.js does not load {worker_url}")
         manifest_out = out_dir / "samples" / "manifest.json"
         if not manifest_out.is_file():
             raise BuildError(f"Missing playground samples manifest: {manifest_out}")
@@ -1918,6 +1936,7 @@ def build_site(root: Path, out_dir: Path, *, font_cmap_reader=None) -> None:
     vendor_meta = _read_vendor_lock(root, config)
 
     worker_src = root / "try" / "worker.js"
+    worker_hash = ""
     if playground_enabled and worker_src.is_file():
         (out_dir / "try").mkdir(parents=True, exist_ok=True)
         worker_rendered = (
@@ -1927,6 +1946,7 @@ def build_site(root: Path, out_dir: Path, *, font_cmap_reader=None) -> None:
             .replace("__WHEEL_SHA256__", wheel_sha256)
         )
         (out_dir / "try" / "worker.js").write_text(worker_rendered, encoding="utf-8")
+        worker_hash = hashlib.sha256(worker_rendered.encode("utf-8")).hexdigest()[:8]
 
     css_href, css_sri = _hash_and_copy_asset(
         root / "static" / "css" / "site.css", out_dir / "static" / "css", "/static/css"
@@ -1943,7 +1963,10 @@ def build_site(root: Path, out_dir: Path, *, font_cmap_reader=None) -> None:
         try_js_src = root / "static" / "js" / "try.js"
         if try_js_src.is_file():
             try_js_href, try_js_sri = _hash_and_copy_asset(
-                try_js_src, out_dir / "static" / "js", "/static/js"
+                try_js_src,
+                out_dir / "static" / "js",
+                "/static/js",
+                replacements={"__WORKER_HASH__": worker_hash},
             )
             try_extra_scripts = (
                 f'  <script defer src="{html.escape(try_js_href, quote=True)}" '
@@ -2016,7 +2039,7 @@ def build_site(root: Path, out_dir: Path, *, font_cmap_reader=None) -> None:
 
     # Static template pages
     home_body = _load_template(root, "home.html").substitute(**common_ctx)
-    emit("/", f"credactor {info['version']} - secret redaction CLI", "Your scanner found the secrets. Credactor takes them out.", home_body)
+    emit("/", f"credactor {info['version']} - secret redaction CLI", "Credactor finds hardcoded secrets in source code and replaces them in place. It also fixes findings from Gitleaks, TruffleHog and Betterleaks reports.", home_body)
 
     if playground_enabled:
         try_body = _load_template(root, "try.html").substitute(**common_ctx)

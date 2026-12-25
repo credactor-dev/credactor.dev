@@ -3,7 +3,7 @@
 
   <div class="annotated install-block">
     <div class="note-target">
-      <p class="lead">It rewrites each one in place, from its own scan or from a Gitleaks, TruffleHog or Betterleaks report, and keeps a backup so you can undo.</p>
+      <p class="lead">It rewrites them in place, from its own scan or from a Gitleaks, TruffleHog or Betterleaks report, and keeps a backup so you can undo.</p>
       <div class="command-block">
         <pre class="command-scroll" tabindex="0"><code><span class="prompt-sigil" aria-hidden="true">$$ </span>pip install credactor</code></pre>
         <button type="button" class="copy-btn" aria-label="Copy install command" title="Copy command">
@@ -19,7 +19,7 @@
         <span class="meta-sep" aria-hidden="true">·</span>
         <a href="/try/">Try it in the browser first</a>
       </p>
-      <p class="meta-line"><span class="meta-item">$version</span> · <span class="meta-item">$release_date_human</span> · <span class="meta-item">$license</span> · <span class="meta-item">Python 3.11+</span> · <span class="meta-item">no runtime dependencies</span></p>
+      <p class="meta-line"><span class="meta-item">$version</span> · <span class="meta-item">$release_date_human</span> · <span class="meta-item">$license</span> · <span class="meta-item">Python 3.11+</span> · <span class="meta-item">no required dependencies</span></p>
       <div class="hero-target">
         <figure class="hero-listing" aria-labelledby="hero-title">
           <figcaption id="hero-title" class="hero-file">config.py, before and after</figcaption>
@@ -38,13 +38,17 @@
               <input type="radio" name="hero-mode" id="hero-custom" value="custom">
               <span>custom</span>
             </label>
+            <label class="mode-option">
+              <input type="radio" name="hero-mode" id="hero-mask" value="mask">
+              <span>mask</span>
+            </label>
           </fieldset>
 
           <div class="listing-scroll" tabindex="0" role="region" aria-label="config.py before and after redaction">
             <pre class="diff"><code><span class="diff-line diff-del"><span class="diff-sign" aria-hidden="true">-</span><span class="sr-only">Before: </span>db_password = <del class="redacted-strike">"h8Tq2vKp9mRz4Wd"</del></span>
-<span class="diff-line diff-add"><span class="diff-sign" aria-hidden="true">+</span><span class="sr-only">After: </span>db_password = <ins class="redacted-after after-sentinel"><span class="sr-only">(sentinel) </span>"REDACTED_BY_CREDACTOR"</ins><ins class="redacted-after after-env"><span class="sr-only">(env) </span>os.environ["DB_PASSWORD"]</ins><ins class="redacted-after after-custom"><span class="sr-only">(custom) </span>"REDACTED_DEV"</ins></span>
+<span class="diff-line diff-add"><span class="diff-sign" aria-hidden="true">+</span><span class="sr-only">After: </span>db_password = <ins class="redacted-after after-sentinel"><span class="sr-only">(sentinel) </span>"REDACTED_BY_CREDACTOR"</ins><ins class="redacted-after after-env"><span class="sr-only">(env) </span>os.environ["DB_PASSWORD"]</ins><ins class="redacted-after after-custom"><span class="sr-only">(custom) </span>"REDACTED_DEV"</ins><ins class="redacted-after after-mask"><span class="sr-only">(mask) </span>"h8....Wd"</ins></span>
 <span class="diff-line diff-del"><span class="diff-sign" aria-hidden="true">-</span><span class="sr-only">Before: </span>aws_key = <del class="redacted-strike">"AKIAIOSFODNN7EXAMPLE"</del></span>
-<span class="diff-line diff-add"><span class="diff-sign" aria-hidden="true">+</span><span class="sr-only">After: </span>aws_key = <ins class="redacted-after after-sentinel"><span class="sr-only">(sentinel) </span>"REDACTED_BY_CREDACTOR"</ins><ins class="redacted-after after-env"><span class="sr-only">(env) </span>os.environ["AWS_ACCESS_KEY"]</ins><ins class="redacted-after after-custom"><span class="sr-only">(custom) </span>"REDACTED_DEV"</ins></span></code></pre>
+<span class="diff-line diff-add"><span class="diff-sign" aria-hidden="true">+</span><span class="sr-only">After: </span>aws_key = <ins class="redacted-after after-sentinel"><span class="sr-only">(sentinel) </span>"REDACTED_BY_CREDACTOR"</ins><ins class="redacted-after after-env"><span class="sr-only">(env) </span>os.environ["AWS_ACCESS_KEY"]</ins><ins class="redacted-after after-custom"><span class="sr-only">(custom) </span>"REDACTED_DEV"</ins><ins class="redacted-after after-mask"><span class="sr-only">(mask) </span>"AK....LE"</ins></span></code></pre>
           </div>
         </figure>
       </div>
@@ -60,7 +64,7 @@
         <li><a href="#careful">Careful with your files</a></li>
         <li><a href="#detection">What it finds on its own</a></li>
         <li><a href="#ci">Keep secrets out of commits and CI</a></li>
-        <li><a href="#limits">What it doesn't do</a></li>
+        <li><a href="#limits">Limits</a></li>
         <li><a href="#trust-install">Why you can trust the install</a></li>
       </ol>
     </nav>
@@ -95,7 +99,7 @@
 ======================================================================
 
   FILE: config.py
-  ────────────────────────────────────────────────────────────
+  ------------------------------------------------------------
   Line    1  <span class="sev-high">[HIGH]</span>  [variable:db_password]
            db_password = "h8Tq<span class="redacted-mark">[REDACTED]</span>"
   Line    2  <span class="sev-critical">[CRITICAL]</span>  [pattern:AWS access key]
@@ -110,7 +114,7 @@
 
     <aside class="margin-note" aria-label="Note on secret masking">
       <span class="note-label">note</span>
-      <p>Reports show the first four characters of a secret and mask the rest, in every output format.</p>
+      <p>Reports show at most the first four characters of a reported secret, in every output format.</p>
     </aside>
   </div>
 
@@ -128,11 +132,12 @@
         </button>
       </div>
       <p>Or go through them one by one: <code>credactor .</code> asks <code>y</code> or <code>n</code> for each.</p>
+      <p>If you need to recognise the token later, use <code>--replace-with mask</code>. It leaves up to four characters at each end in the file, or fewer for short values. Even with <code>--yes</code>, it asks for confirmation at a terminal every time.</p>
     </div>
 
     <aside class="margin-note" aria-label="Limits of fix-all">
       <span class="note-label">limit</span>
-      <p><code>--fix-all</code> rewrites every finding, false positives included. It does not revoke the key or touch git history: rotate it.</p>
+      <p><code>--fix-all</code> rewrites false positives too. Put <code># credactor:ignore</code> on a line to keep it. Rotate every real secret: Credactor cleans the files, but it does not change git history or revoke keys.</p>
     </aside>
   </div>
 </section>
@@ -149,8 +154,8 @@
   <div class="annotated">
     <div class="note-target">
       <div class="command-block">
-        <pre class="command-scroll" tabindex="0"><code><span class="prompt-sigil" aria-hidden="true">$$ </span>gitleaks dir . -f json -r gl.json
-<span class="prompt-sigil" aria-hidden="true">$$ </span>credactor --from-gitleaks gl.json --fix-all .</code></pre>
+        <pre class="command-scroll" tabindex="0"><code><span class="prompt-sigil" aria-hidden="true">$$ </span>gitleaks dir . -f json -r ../gitleaks.json
+<span class="prompt-sigil" aria-hidden="true">$$ </span>credactor --from-gitleaks ../gitleaks.json --fix-all .</code></pre>
         <button type="button" class="copy-btn" aria-label="Copy Gitleaks ingestion commands" title="Copy command">
           <svg class="copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
             <rect x="5.5" y="5.5" width="8" height="8" rx="1"></rect>
@@ -175,7 +180,7 @@
 
     <aside class="margin-note" aria-label="Limit on plaintext report files">
       <span class="note-label">limit</span>
-      <p>The report holds every secret in plain text. Write it outside the repository.</p>
+      <p>The report holds every secret in plain text. Write it outside the repository and delete it afterwards.</p>
     </aside>
   </div>
 </section>
@@ -234,13 +239,13 @@
 
     <aside class="margin-note" aria-label="Limit for C# and Terraform">
       <span class="note-label">limit</span>
-      <p>In C# and Terraform, use the sentinel: <code>$${VAR}</code> isn't a real lookup there.</p>
+      <p><code>$${VAR}</code> only works where something expands it, such as a shell or a <code>.env</code> loader. Elsewhere, as in C# and Terraform, use the sentinel.</p>
     </aside>
   </div>
 
   <div class="annotated">
     <div class="note-target">
-      <p>The name comes from the finding: an AWS key becomes <code>AWS_ACCESS_KEY</code> whatever the variable was called. Where a lookup would break the code, inside a larger string for example, it writes the sentinel instead.</p>
+      <p>The name comes from the finding: an AWS key becomes <code>AWS_ACCESS_KEY</code> whatever the variable was called. Inside a larger string, and in most other places where a lookup would break the code, it writes the sentinel instead.</p>
     </div>
 
     <aside class="margin-note" aria-label="Note on missing imports in env mode">
@@ -260,14 +265,14 @@
       <li>Each file is backed up before it changes, readable only by you (mode <code>0600</code>).</li>
       <li>The new version is written to a temp file, then renamed into place.</li>
       <li>A file edited during the run is left alone.</li>
-      <li>Nothing outside the scan root is written.</li>
-      <li>Private key blocks are reported, never half rewritten.</li>
+      <li>No file outside the scan root is changed. Only backups can go elsewhere, if you pass <code>--secure-backup-dir</code>.</li>
+      <li>Private key blocks are reported and left as they are. A whole key on one line is replaced if a report names it.</li>
     </ul>
   </div>
 
   <div class="annotated">
     <div class="note-target">
-      <p>To undo, compare with the backup and copy it back:</p>
+      <p>To undo, compare with the backup and copy it back. Do this before you fix the same file again, because that overwrites the backup:</p>
       <div class="command-block">
         <pre class="command-scroll" tabindex="0"><code><span class="prompt-sigil" aria-hidden="true">$$ </span>diff config.py.bak config.py
 <span class="prompt-sigil" aria-hidden="true">$$ </span>cp config.py.bak config.py</code></pre>
@@ -283,7 +288,7 @@
 
     <aside class="margin-note" aria-label="Limit on plaintext backup files">
       <span class="note-label">limit</span>
-      <p>Backups hold the original secret. Add <code>*.bak</code> to <code>.gitignore</code>, or use <code>--secure-backup-dir</code>.</p>
+      <p>Backups hold the original secret, so delete them once the result looks right. Add <code>*.bak</code> to <code>.gitignore</code> so that they are not committed and <code>.env.bak</code> is not reported on the next run. <code>--secure-backup-dir</code> stores them elsewhere.</p>
     </aside>
   </div>
 </section>
@@ -298,7 +303,7 @@
 
   <div class="annotated">
     <div class="note-target">
-      <p>Credactor matches provider keys for AWS, GCP, Stripe, Slack, GitHub, GitLab, npm and PyPI by format. It also finds PEM and PGP private keys, JWTs, connection strings with credentials, credential variables, XML attributes in either order, and quoted high-entropy strings.</p>
+      <p>Credactor matches provider keys by format: AWS, Google Cloud, Azure, GitHub, GitLab, OpenAI, Anthropic, Slack, Stripe, Cloudflare, Docker Hub, npm, PyPI and <a href="/docs/manual/#detection--severity">many more</a>. It also finds PEM and PGP private keys, JWTs, webhook URLs, connection strings with credentials, credential variables, passwords inside quoted text, XML attributes in either order, and long quoted hex or Base64 strings.</p>
     </div>
 
     <aside class="margin-note" aria-label="Note on provider keys in comments">
@@ -308,7 +313,7 @@
   </div>
 
   <div class="reading-col">
-    <p>It leaves alone git SHAs, checksums, integrity hashes, revision pins, placeholders such as <code>changeme</code> and environment lookups. <a href="/docs/manual/#what-is-not-flagged">Read the full rules in the manual</a>.</p>
+    <p>It leaves alone placeholders such as <code>changeme</code>, environment lookups, and hashes whose name says so, such as <code>commit</code>, <code>git_sha</code> or <code>checksum</code>. A quoted hash under another name can be reported. <a href="/docs/manual/#what-is-not-flagged">Read the full rules in the manual</a>.</p>
   </div>
 </section>
 
@@ -321,7 +326,7 @@
   </div>
 
   <div class="reading-col">
-    <p>The pre-commit hook blocks a commit that holds a secret. The GitHub Action fails the check on a pull request that adds one.</p>
+    <p>The pre-commit hook blocks a commit when it finds a secret in the staged files. The GitHub Action scans the checkout and fails the check on any finding, including older ones.</p>
   </div>
 
   <div class="annotated">
@@ -359,7 +364,7 @@
 
     <aside class="margin-note" aria-label="Note on read-only hook and Action">
       <span class="note-label">note</span>
-      <p>The hook and the Action are read-only. They never rewrite files. The Action is pinned to a commit, which can't be moved; <code>@$tag</code> works too.</p>
+      <p>The hook and the Action never rewrite files. The Action is pinned to a commit, which can't be moved; <code>@$tag</code> works too.</p>
     </aside>
   </div>
 
@@ -378,18 +383,18 @@
 <section class="doc-section" id="limits" aria-labelledby="section-07-title">
   <div class="reading-col">
     <h2 class="section-heading" id="section-07-title">
-      <a class="heading-anchor" href="#limits" aria-label="Link to section What it doesn't do">#</a>
-      <span class="section-num">07</span>What it doesn't do
+      <a class="heading-anchor" href="#limits" aria-label="Link to section Limits">#</a>
+      <span class="section-num">07</span>Limits
     </h2>
     <ul class="plain-list">
-      <li>Its own rules cover the formats that leak most often, not hundreds of providers (it misses SendGrid, Twilio and Slack webhooks), so pair it with a dedicated scanner as in section 02.</li>
-      <li>No live-key verification.</li>
-      <li>History scan with <code>--scan-history</code> is capped at 100 commits.</li>
-      <li>Walks a fixed set of 29 file extensions plus <code>.env.*</code> and SSH key files (<code>.json</code> needs <code>--scan-json</code>).</li>
-      <li>Secrets assembled at runtime and values under 8 characters are not caught.</li>
+      <li>Its own rules cover a fixed list of providers. There are none for Airtable, Figma or Netlify, for example. For wider coverage, give it another scanner's report as in section 02.</li>
+      <li>It does not check whether a key is still live. TruffleHog can, and Credactor marks the findings it verified as critical.</li>
+      <li><code>--scan-history</code> reads the 100 most recent commits that change files, on the checked-out branch, and needs a full clone.</li>
+      <li>A directory scan reads 29 file extensions, <code>.env.*</code> files and SSH key files. Add <code>.json</code> with <code>--scan-json</code>, and other types with <code>extra_extensions</code> in <code>.credactor.toml</code>.</li>
+      <li>Secrets assembled at runtime are not caught, nor are values under 8 characters, except passwords in a URL.</li>
       <li>Files your <code>.gitignore</code> covers, often a local <code>.env</code>, are skipped in a directory scan. Name one directly to scan it.</li>
     </ul>
-    <p>A clean run means nothing matched its rules, not that the code holds no secrets.</p>
+    <p>A clean run means that nothing matched its rules. It does not prove that there are no secrets.</p>
   </div>
 </section>
 
@@ -400,8 +405,8 @@
       <span class="section-num">08</span>Why you can trust the install
     </h2>
     <ul class="plain-list">
-      <li>No runtime dependencies: <code>pip install credactor</code> installs Credactor and nothing else.</li>
-      <li>Every file in each release wheel and sdist is compared byte for byte with the tagged source.</li>
+      <li>No required dependencies: <code>pip install credactor</code> installs Credactor and nothing else.</li>
+      <li>Every Credactor file in each release wheel and sdist is compared byte for byte with the tagged source, and the package metadata is checked against it.</li>
       <li>Release builds install their build tools with <code>--require-hashes</code>.</li>
       <li>Releases go to PyPI through OIDC trusted publishing with Sigstore attestations and no PyPI token in the pipeline.</li>
       <li>Credactor itself opens no network connections.</li>
@@ -413,7 +418,7 @@
 <section class="closing-release" aria-labelledby="closing-title">
   <div class="reading-col">
     <p class="release-heading" id="closing-title">Latest release: <span class="tabular">$version, $release_date_human</span></p>
-    <p class="release-summary">A hardening release for the GitHub Action, report output, the CI gate, ingested reports, the write path and the release build. <a href="/changelog/#$tag">Read the $version release notes</a>.</p>
+    <p class="release-summary">Finds more providers and passwords inside quoted text, and adds mask mode. <code>--staged</code> and <code>--scan-history</code> no longer let the scanned repository's git settings run a program, so upgrade before you use them on someone else's code. Because it finds more, a <code>--ci</code> run can fail on files that passed before. <a href="/changelog/#$tag">Read the $version release notes</a>.</p>
     <div class="command-block">
       <pre class="command-scroll" tabindex="0"><code><span class="prompt-sigil" aria-hidden="true">$$ </span>pip install credactor</code></pre>
       <button type="button" class="copy-btn" aria-label="Copy install command" title="Copy command">

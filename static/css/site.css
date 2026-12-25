@@ -47,7 +47,7 @@ html,body,.skip-link,a,h1,h2,h3,.wordmark,.site-nav a,.theme-toggle,.copy-btn,.r
 .skip-link:focus{left:var(--s1);top:var(--s0)}
 a,.skip-link{text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:0.2em}
 a{text-decoration-thickness:1px;transition:text-decoration-thickness var(--t-ui) ease,color var(--t-ui) ease}
-a:hover,a:focus-visible,.wordmark:hover,.site-nav a:hover,.site-nav a:focus-visible,.site-nav a[aria-current="page"],.redacted-mark,.mode-option:has(input:checked){text-decoration:underline;text-decoration-color:var(--accent);text-decoration-thickness:2px;text-underline-offset:0.2em}
+a:hover,a:focus-visible,.wordmark:hover,.wordmark::first-letter,.site-nav a:hover,.site-nav a:focus-visible,.site-nav a[aria-current="page"],.redacted-mark,.mode-option:has(input:checked){text-decoration:underline;text-decoration-color:var(--accent);text-decoration-thickness:2px;text-underline-offset:0.2em}
 :focus-visible,.theme-toggle-input:focus-visible + .theme-toggle,.mode-option:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
 code,pre,kbd,samp,.skip-link,.wordmark,.site-nav,.theme-toggle,.meta-line,.note-label,.output-label,.hero-file,.mode-switch,.section-num,.heading-anchor,.release-heading,.docs-toc-mobile summary,.docs-bar,.doc-pager,.flag-list dt,.flag-meta,.try-btn,.try-status,.try-hint,.try-error,.try-field,.try-input,.try-select,.try-tab,.try-gutter,.try-editor,.try-pre{font-family:var(--font-mono)}
 code,pre,kbd,samp{font-variant-ligatures:none}
@@ -77,7 +77,8 @@ p,.lead,.table-scroll,.section-footnote,.try-notices,.output-block,.doc-body blo
 .page-shell{max-width:var(--container-max);margin-inline:auto;padding-inline:var(--s1)}
 .site-header{border-bottom:1px solid var(--rule);padding-block:var(--s1)}
 .header-inner{gap:var(--s0) var(--s2)}
-.wordmark{font-size:var(--t-body);text-decoration:none;margin-right:auto;min-height:24px;display:inline-flex;align-items:center}
+.wordmark{font-size:var(--t-body);text-decoration:none;margin-right:auto;min-height:24px}
+.wordmark:not(:hover)::first-letter{text-decoration-color:#b8432f}
 .site-nav{gap:var(--s0) var(--s1)}
 .site-nav a{text-decoration:none;padding-block:var(--s-1);min-height:24px;display:inline-flex;align-items:center}
 .theme-control,.theme-toggle,.try-btn,.copy-btn,.mode-option,.try-field{display:inline-flex;align-items:center}
@@ -135,7 +136,7 @@ main{padding-block:var(--s3) var(--s4)}
 .diff-sign{display:inline-block;width:2ch}
 .redacted-strike{text-decoration:line-through;text-decoration-color:var(--accent);text-decoration-thickness:2px}
 .redacted-after{display:none;text-decoration:none}
-.hero-target:has(#hero-sentinel:checked) .after-sentinel,.hero-target:has(#hero-env:checked) .after-env,.hero-target:has(#hero-custom:checked) .after-custom{display:inline}
+:has(#hero-sentinel:checked) .after-sentinel,:has(#hero-env:checked) .after-env,:has(#hero-custom:checked) .after-custom,:has(#hero-mask:checked) .after-mask{display:inline}
 .mode-switch{border:0;margin:0 0 var(--s1);padding:0}
 .mode-legend{float:left;padding:var(--s-1) 0;margin-right:var(--s1)}
 .mode-option + .mode-option{margin-left:var(--s1)}
@@ -216,6 +217,7 @@ main{padding-top:var(--s2)}
 .masthead h1{margin-bottom:var(--s0)}
 .lead{margin-bottom:var(--s1)}
 .install-block{margin-bottom:var(--s2)}
+.mode-legend{float:none}
 }
 @media (max-width:62rem){.heading-anchor{left:auto;right:0}}
 @media (min-width:62rem){

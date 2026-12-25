@@ -187,6 +187,13 @@ async function initRuntime() {
     message: "Loading Python WebAssembly runtime...",
   });
   importScripts(PYODIDE_INDEX_URL + "pyodide.js");
+  // loadPyodide never settles when this download breaks off, so fetch it first
+  // and report the failure. loadPyodide then reads it from the HTTP cache.
+  var wasm = await fetch(PYODIDE_INDEX_URL + "pyodide.asm.wasm", { credentials: "same-origin" });
+  if (!wasm.ok) {
+    throw new Error("Failed to fetch the Python runtime (HTTP " + wasm.status + ").");
+  }
+  await wasm.arrayBuffer();
   var runtime = await loadPyodide({ indexURL: PYODIDE_INDEX_URL });
   runtime.setStdin({
     isatty: false,
@@ -305,7 +312,7 @@ function makeCappedWriter(parts) {
 // Runs in a fresh namespace each time. The files and options arrive as data
 // (_files, _args); nothing from the page is ever pasted into this code.
 var RUN_CODE = [
-  "import difflib, json, os, shutil, stat, sys, tomllib",
+  "import difflib, fnmatch, gc, json, os, re, shutil, stat, sys, tomllib",
   "from pathlib import Path",
   "import credactor._log as _clog",
   "import credactor.cli as _cli",
@@ -319,8 +326,10 @@ var RUN_CODE = [
   "    try:",
   "        with open(cfg_path, 'rb') as fh:",
   "            data = tomllib.load(fh)",
-  "    except (OSError, tomllib.TOMLDecodeError):",
+  "    except (OSError, ValueError):",
   "        return None",
+  "    except RecursionError:",
+  "        return '[ERROR] .credactor.toml is nested too deeply for the browser playground.'",
   "    if 'ingest' in data:",
   "        return '[ERROR] The [ingest] table in .credactor.toml is not available in the browser playground.'",
   "    rep = data.get('replacement')",
@@ -368,6 +377,7 @@ var RUN_CODE = [
   "    updated = []",
   "    updated_bytes = 0",
   "    budget = _diff_limit",
+  "    changed = set()",
   "    for rel in order:",
   "        cur = _proj / rel",
   "        if cur.is_symlink() or not cur.is_file() or not cur.resolve().is_relative_to(_proj):",
@@ -381,6 +391,7 @@ var RUN_CODE = [
   "        updated.append({'path': rel, 'content': after})",
   "        old = before.get(rel, '')",
   "        if after != old:",
+  "            changed.add(rel)",
   "            if budget <= 0:",
   "                diffs.append({'path': rel, 'diff': _cut_note})",
   "                continue",
@@ -405,20 +416,25 @@ var RUN_CODE = [
   "        for name in sorted(names):",
   "            if name.endswith('.bak'):",
   "                fp = Path(root) / name",
+  "                rel = fp.relative_to(_proj).as_posix()",
+  "                if rel in before and rel not in changed and rel[:-4] not in changed:",
+  "                    continue",
   "                if fp.is_symlink():",
   "                    continue",
   "                st = fp.lstat()",
   "                if not stat.S_ISREG(st.st_mode):",
   "                    continue",
   "                backups.append({",
-  "                    'path': fp.relative_to(_proj).as_posix(),",
+  "                    'path': rel,",
   "                    'size': st.st_size,",
   "                    'mode': f'{stat.S_IMODE(st.st_mode):04o}',",
   "                })",
   "    return json.dumps({'exitCode': exit_code, 'diffs': diffs, 'backups': backups, 'updatedFiles': updated})",
   "",
   "# The files and their .bak backups hold the secrets in plain text, so they",
-  "# are removed as soon as the result is read, even when the run fails.",
+  "# are removed as soon as the result is read, even when the run fails. The",
+  "# caches below can hold values from the files too, and the functions keep",
+  "# this namespace alive until they are dropped.",
   "try:",
   "    _result = _run()",
   "finally:",
@@ -426,6 +442,14 @@ var RUN_CODE = [
   "    _ing = sys.modules.get('credactor.ingest')",
   "    if _ing is not None and hasattr(_ing, '_read_file_lines'):",
   "        _ing._read_file_lines.cache_clear()",
+  "    _clog.configure(False)",
+  "    re.purge()",
+  "    for _fn in list(vars(fnmatch).values()):",
+  "        if hasattr(_fn, 'cache_clear'):",
+  "            _fn.cache_clear()",
+  "    _files.clear()",
+  "    del _run, _check_project_config",
+  "    gc.collect()",
   "_result",
 ].join("\n");
 
