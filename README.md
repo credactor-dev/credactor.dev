@@ -30,7 +30,7 @@ When a new Credactor release ships:
 1. Advance the `tool/` submodule to the new release tag.
 2. Update `version`, `tag`, `sha`, `release_date`, and `pypi_json_url` in `site.toml`.
 3. Run `python3 scripts/vendor.py` to refresh `vendor/` and `vendor/VENDOR.lock` with hash verification.
-4. Update the hand-written copy: the release summary, provider list, limits and sample report in `templates/home.html`, the sample report and list of omitted features in `templates/try.html`, the grep output in `templates/trust.html`, `MODULE_DESCRIPTIONS` in `build.py`, and `download_mb` in `site.toml`.
+4. Update the hand-written copy: the release summary, provider list, limits and sample report in `templates/home.html`, the sample report and command-line examples in `templates/try.html`, the grep output in `templates/trust.html`, `MODULE_DESCRIPTIONS` in `build.py`, and `download_mb` in `site.toml`.
 5. Run `.venv/bin/python -m unittest discover -s tests -v` and `.venv/bin/python build.py`.
 6. Run the playground in a browser (dry run, then each fix mode) with `scripts/serve.py`.
 7. Review the diff and open a pull request.
